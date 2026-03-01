@@ -1,0 +1,142 @@
+"use client";
+
+import { useState, useTransition, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { BookmarkPlusIcon, CheckIcon, Loader2Icon, PlusIcon } from "lucide-react";
+import { addGameToList, removeGameFromList } from "@/server/actions/lists";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+
+interface UserList {
+  id: string;
+  title: string;
+  _count: { entries: number };
+}
+
+interface AddToListButtonProps {
+  gameId: string;
+  gameTitle: string;
+  /** IDs of lists that already contain this game */
+  initialListIdsWithGame: string[];
+  /** All lists owned by the current user */
+  userLists: UserList[];
+}
+
+export function AddToListButton({
+  gameId,
+  gameTitle,
+  initialListIdsWithGame,
+  userLists,
+}: AddToListButtonProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [listIdsWithGame, setListIdsWithGame] = useState<Set<string>>(
+    new Set(initialListIdsWithGame)
+  );
+
+  // Keep in sync if parent re-renders with new data
+  useEffect(() => {
+    setListIdsWithGame(new Set(initialListIdsWithGame));
+  }, [initialListIdsWithGame]);
+
+  const handleToggle = (listId: string, listTitle: string) => {
+    const isInList = listIdsWithGame.has(listId);
+
+    // Optimistic update
+    const next = new Set(listIdsWithGame);
+    if (isInList) next.delete(listId);
+    else next.add(listId);
+    setListIdsWithGame(next);
+
+    startTransition(async () => {
+      const result = isInList
+        ? await removeGameFromList(listId, gameId)
+        : await addGameToList(listId, gameId);
+
+      if (!result.success) {
+        // Revert
+        setListIdsWithGame(listIdsWithGame);
+        toast.error(result.error ?? "Something went wrong.");
+      } else {
+        toast.success(
+          isInList
+            ? `Removed from "${listTitle}"`
+            : `Added to "${listTitle}"`
+        );
+        router.refresh();
+      }
+    });
+  };
+
+  if (userLists.length === 0) {
+    return (
+      <Button variant="outline" size="sm" asChild>
+        <a href="/lists">
+          <BookmarkPlusIcon className="size-4" />
+          Add to list
+        </a>
+      </Button>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" disabled={isPending}>
+          {isPending ? (
+            <Loader2Icon className="size-4 animate-spin" />
+          ) : (
+            <BookmarkPlusIcon className="size-4" />
+          )}
+          Add to list
+        </Button>
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">
+          Save {gameTitle} to…
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+
+        {userLists.map((list) => {
+          const isInList = listIdsWithGame.has(list.id);
+          return (
+            <DropdownMenuItem
+              key={list.id}
+              onSelect={() => handleToggle(list.id, list.title)}
+              className="flex items-center justify-between gap-2 cursor-pointer"
+            >
+              <span className="truncate text-sm">{list.title}</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-xs text-muted-foreground">
+                  {list._count.entries}
+                </span>
+                {isInList ? (
+                  <CheckIcon className="size-3.5 text-primary" />
+                ) : (
+                  <PlusIcon className="size-3.5 text-muted-foreground" />
+                )}
+              </div>
+            </DropdownMenuItem>
+          );
+        })}
+
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <a href="/lists?new=1" className="flex items-center gap-2 text-primary">
+            <PlusIcon className="size-3.5" />
+            Create new list
+          </a>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
