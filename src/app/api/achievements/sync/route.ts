@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
 import { prisma } from "@/lib/prisma";
 import { enqueueJob } from "@/server/jobs/queue";
@@ -12,8 +12,8 @@ export async function POST(req: NextRequest) {
   const limited = await withRateLimit(req, "writes");
   if (limited) return limited;
 
-  const session = await auth();
-  if (!session?.user?.id) {
+  const user = await getSessionUser(req);
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   const platformAccount = await prisma.platformAccount.findUnique({
     where: {
       userId_platform: {
-        userId: session.user.id,
+        userId: user.id,
         platform: platform as "STEAM" | "PSN" | "XBOX",
       },
     },
@@ -55,9 +55,9 @@ export async function POST(req: NextRequest) {
 
   await enqueueJob({
     type: jobType,
-    userId: session.user.id,
+    userId: user.id,
     payload: {
-      userId: session.user.id,
+      userId: user.id,
       platformAccountId: platformAccount.id,
       gameId,
     },

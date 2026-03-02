@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
 import { getOrSyncGame } from "@/server/igdb/sync";
 import { getUserGameLog, getGameStats } from "@/server/queries/games";
@@ -52,9 +52,9 @@ export async function GET(req: NextRequest, context: RouteContext) {
     const stats = await getGameStats(game.id);
 
     // Optionally load the current user's log state
-    const session = await auth();
-    const userLog = session?.user?.id
-      ? await getUserGameLog(session.user.id, game.id)
+    const sessionUser = await getSessionUser(req);
+    const userLog = sessionUser?.id
+      ? await getUserGameLog(sessionUser.id, game.id)
       : null;
 
     return NextResponse.json(

@@ -3,6 +3,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { NotificationType } from "@/lib/db";
+import { sendPushNotification } from "@/lib/push-notifications";
 
 // ============================================================
 // Notification Actions
@@ -30,17 +31,33 @@ export async function createNotification(
   // Basic field validation to limit blast radius if called with bad data
   if (!input.recipientId || !input.actorId || !input.message) return;
 
-  await prisma.notification.create({
-    data: {
-      userId: input.recipientId,
-      type: input.type as NotificationType,
-      actorId: input.actorId,
-      actorName: input.actorName.slice(0, 100),
-      actorAvatar: input.actorAvatar ?? null,
-      message: input.message.slice(0, 500),
-      linkUrl: input.linkUrl ?? null,
-    },
-  });
+  // Look up recipient's push token alongside the DB write
+  const [, recipient] = await Promise.all([
+    prisma.notification.create({
+      data: {
+        userId: input.recipientId,
+        type: input.type as NotificationType,
+        actorId: input.actorId,
+        actorName: input.actorName.slice(0, 100),
+        actorAvatar: input.actorAvatar ?? null,
+        message: input.message.slice(0, 500),
+        linkUrl: input.linkUrl ?? null,
+      },
+    }),
+    prisma.user.findUnique({
+      where: { id: input.recipientId },
+      select: { expoPushToken: true },
+    }),
+  ]);
+
+  // Fire-and-forget push notification — never blocks the DB write
+  if (recipient?.expoPushToken) {
+    void sendPushNotification(recipient.expoPushToken, {
+      title: input.actorName,
+      body: input.message,
+      data: input.linkUrl ? { url: input.linkUrl } : undefined,
+    });
+  }
 }
 
 // Mark all notifications as read — requires the caller to be the owner.

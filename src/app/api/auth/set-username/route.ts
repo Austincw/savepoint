@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getSessionUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { isValidUsername } from "@/lib/utils";
 import { isUsernameAvailable } from "@/server/queries/users";
@@ -16,8 +16,8 @@ export async function POST(req: NextRequest) {
   const limited = await withRateLimit(req, "writes");
   if (limited) return limited;
 
-  const session = await auth();
-  if (!session?.user?.id) {
+  const user = await getSessionUser(req);
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
 
   // Check if user already has a username (set-once)
   const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: user.id },
     select: { username: true },
   });
 
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   }
 
   await prisma.user.update({
-    where: { id: session.user.id },
+    where: { id: user.id },
     data: { username },
   });
 
