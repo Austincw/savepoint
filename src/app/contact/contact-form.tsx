@@ -14,11 +14,12 @@ export function ContactForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [website, setWebsite] = useState(""); // honeypot — never shown to users
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     startTransition(async () => {
-      const result = await sendContactMessage({ name, email, message });
+      const result = await sendContactMessage({ name, email, message, website });
       if (!result.success) {
         toast.error(result.error ?? "Failed to send message.");
         return;
@@ -41,6 +42,19 @@ export function ContactForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {/* Honeypot — hidden from real users, bots fill it in */}
+      <div aria-hidden="true" className="absolute -left-[9999px] -top-[9999px] overflow-hidden">
+        <label htmlFor="website">Website</label>
+        <input
+          id="website"
+          name="website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={website}
+          onChange={(e) => setWebsite(e.target.value)}
+        />
+      </div>
       <div className="space-y-1.5">
         <Label htmlFor="name">Name</Label>
         <Input
