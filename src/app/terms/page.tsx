@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Footer } from "@/components/layout/footer";
 
 export const metadata: Metadata = {
   title: "Terms of Service — Savepoint",
@@ -7,7 +8,8 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background flex flex-col">
+      <div className="flex-1">
       <div className="mx-auto max-w-3xl px-6 py-16">
         {/* Header */}
         <div className="mb-10">
@@ -120,11 +122,9 @@ export default function TermsPage() {
 
         </div>
 
-        <div className="mt-12 pt-8 border-t border-border flex items-center justify-between text-sm text-muted-foreground">
-          <Link href="/" className="hover:text-primary transition-colors">Savepoint</Link>
-          <Link href="/privacy" className="hover:text-primary transition-colors">Privacy Policy →</Link>
-        </div>
       </div>
+      </div>
+      <Footer />
     </div>
   );
 }
