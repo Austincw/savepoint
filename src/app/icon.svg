@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- Dark background matching app background -->
+  <rect width="24" height="24" rx="4" fill="oklch(0.13 0.008 240)"/>
+  <!-- GamepadIcon in Savepoint green — matches navbar icon -->
+  <g fill="none" stroke="oklch(0.72 0.17 155)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.228 15.973C4.75 18.307 6.856 20 9.241 20h5.518c2.385 0 4.491-1.693 5.013-4.027l1.228-5.502C21.578 8.016 20.06 6 18.006 6H5.994C3.94 6 2.422 8.016 2.994 10.471l1.234 5.502Z"/>
+    <line x1="6" x2="10" y1="12" y2="12"/>
+    <line x1="8" x2="8" y1="10" y2="14"/>
+    <line x1="15" x2="17" y1="11" y2="11"/>
+    <line x1="15" x2="17" y1="13" y2="13"/>
+  </g>
+</svg>
