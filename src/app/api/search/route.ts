@@ -4,6 +4,18 @@ import { searchIgdbGames } from "@/lib/igdb";
 import { syncIgdbSearchResults } from "@/server/igdb/sync";
 import { prisma } from "@/lib/prisma";
 
+// ---- Fuzzy game type from pg_trgm raw query ----
+type FuzzyGame = {
+  id: string;
+  slug: string;
+  title: string;
+  coverUrl: string | null;
+  releaseDate: Date | null;
+  avgRating: number | null;
+  ratingCount: number;
+  summary: string | null;
+};
+
 // ============================================================
 // GET /api/search?q=<query>
 // Multi-entity search: games (IGDB) + users + lists in parallel.
@@ -78,16 +90,41 @@ export async function GET(req: NextRequest) {
     // Sync IGDB games to local DB (concurrency-limited inside)
     const syncedGames = await syncIgdbSearchResults(igdbResults);
 
-    const games = syncedGames.map((g) => ({
-      id: g.id,
-      slug: g.slug,
-      title: g.title,
-      coverUrl: g.coverUrl,
-      releaseDate: g.releaseDate,
-      avgRating: g.avgRating,
-      ratingCount: g.ratingCount,
-      summary: g.summary,
-    }));
+    const toGameResult = (g: {
+      id: string; slug: string; title: string; coverUrl: string | null;
+      releaseDate: Date | null; avgRating: number | null; ratingCount: number;
+      summary: string | null;
+    }) => ({
+      id: g.id, slug: g.slug, title: g.title, coverUrl: g.coverUrl,
+      releaseDate: g.releaseDate, avgRating: g.avgRating,
+      ratingCount: g.ratingCount, summary: g.summary,
+    });
+
+    const games = syncedGames.map(toGameResult);
+
+    // ── Fuzzy fallback via pg_trgm ────────────────────────────────────────────
+    // When IGDB returns few results (typo-heavy queries like "Eldin Ring"),
+    // supplement with similarity() matches from the local game DB.
+    // Silently skipped if pg_trgm extension is unavailable.
+    if (games.length < 3) {
+      try {
+        const syncedIds = new Set(games.map((g) => g.id));
+        const fuzzyRows = await prisma.$queryRaw<FuzzyGame[]>`
+          SELECT id, slug, title, "coverUrl", "releaseDate", "avgRating", "ratingCount", summary
+          FROM "Game"
+          WHERE similarity(title, ${query}) > 0.25
+          ORDER BY similarity(title, ${query}) DESC
+          LIMIT 8
+        `;
+        const fuzzyExtras = fuzzyRows
+          .filter((r) => !syncedIds.has(r.id))
+          .map(toGameResult);
+        games.push(...fuzzyExtras);
+      } catch {
+        // pg_trgm not available or query failed — carry on without fuzzy results
+      }
+    }
+    // ─────────────────────────────────────────────────────────────────────────
 
     type UserRow = (typeof users)[number];
     type ListRow = (typeof lists)[number];

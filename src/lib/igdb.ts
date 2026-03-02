@@ -195,6 +195,23 @@ export async function searchIgdbGames(
   query: string,
   limit = 10
 ): Promise<IgdbGame[]> {
+  const results = await searchIgdbDirect(query, limit);
+
+  // If IGDB returned nothing and the query has multiple words, try the longest
+  // individual word. This handles cases like "mario krat" (typo in "kart")
+  // where splitting to "mario" still surfaces the right franchise.
+  if (results.length === 0) {
+    const words = query.trim().split(/\s+/).filter((w) => w.length >= 4);
+    if (words.length > 1) {
+      const longestWord = words.reduce((a, b) => (a.length >= b.length ? a : b));
+      return searchIgdbDirect(longestWord, limit).catch(() => []);
+    }
+  }
+
+  return results;
+}
+
+async function searchIgdbDirect(query: string, limit: number): Promise<IgdbGame[]> {
   // Escape backslashes first, then quotes, to avoid double-escaping
   const safeQuery = query.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   const fetchLimit = Math.min(limit * 2, 40);
