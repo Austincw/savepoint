@@ -4,10 +4,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { GameCard } from "@/components/game/game-card";
 import { GamesFilterBar } from "@/components/game/games-filter-bar";
+import { GamesSearchBar } from "@/components/game/games-search-bar";
 import { IGDB_GENRES, IGDB_PLATFORMS } from "@/lib/game-filters";
 import { getTrendingGames, getRecentlyLoggedGames } from "@/server/queries/games";
-import { getIgdbGamesByFilter } from "@/lib/igdb";
+import { getIgdbGamesByFilter, searchIgdbGames } from "@/lib/igdb";
 import type { IgdbGame } from "@/lib/igdb";
+import type { Game } from "@/lib/db";
+import { syncIgdbSearchResults } from "@/server/igdb/sync";
 import { auth } from "@/lib/auth";
 import { GamepadIcon, TrendingUpIcon, ClockIcon, SearchIcon } from "lucide-react";
 
@@ -74,39 +77,44 @@ function IgdbGameCard({ game }: { game: IgdbGame }) {
 // ---- Page ----
 
 interface GamesPageProps {
-  searchParams: Promise<{ genre?: string | string[]; platform?: string | string[] }>;
+  searchParams: Promise<{ genre?: string | string[]; platform?: string | string[]; q?: string }>;
 }
 
 export default async function GamesPage({ searchParams }: GamesPageProps) {
-  const { genre: genreParam, platform: platformParam } = await searchParams;
+  const { genre: genreParam, platform: platformParam, q: qParam } = await searchParams;
 
   const toIds = (p: string | string[] | undefined) =>
     Array.isArray(p) ? p.map(Number) : p ? [Number(p)] : [];
 
   const genreIds    = toIds(genreParam);
   const platformIds = toIds(platformParam);
-  const hasFilters  = genreIds.length > 0 || platformIds.length > 0;
+  const q           = (Array.isArray(qParam) ? qParam[0] : qParam)?.trim() ?? "";
+  const hasSearch   = q.length >= 2;
+  const hasFilters  = !hasSearch && (genreIds.length > 0 || platformIds.length > 0);
 
-  const [session, trendingGames, recentGames, filteredGames] = await Promise.all([
+  const [session, trendingGames, recentGames, filteredGames, searchGames] = await Promise.all([
     auth(),
-    hasFilters ? Promise.resolve([]) : getTrendingGames(20),
-    hasFilters ? Promise.resolve([]) : getRecentlyLoggedGames(20),
+    hasSearch || hasFilters ? Promise.resolve([]) : getTrendingGames(20),
+    hasSearch || hasFilters ? Promise.resolve([]) : getRecentlyLoggedGames(20),
     hasFilters
       ? getIgdbGamesByFilter({ genreIds, platformIds, limit: 40 }).catch(() => [] as IgdbGame[])
       : Promise.resolve([] as IgdbGame[]),
+    hasSearch
+      ? searchIgdbGames(q, 40).then(syncIgdbSearchResults).catch(() => [] as Game[])
+      : Promise.resolve([] as Game[]),
   ]);
 
   const isLoggedIn = !!session?.user?.id;
 
-  // Labels for filtered header
+  // Labels for filtered header (only relevant when filters active, not search)
   const genreLabels    = genreIds.map((id) => IGDB_GENRES.find((g) => g.id === id)?.name).filter(Boolean);
   const platformLabels = platformIds.map((id) => IGDB_PLATFORMS.find((p) => p.id === id)?.name).filter(Boolean);
   const filterLabel    = [...genreLabels, ...platformLabels].join(" · ");
 
   return (
     <div>
-      {/* ---- Hero banner (logged-out only, shown when no filters) ---- */}
-      {!isLoggedIn && !hasFilters && (
+      {/* ---- Hero banner (logged-out only, shown when no filters or search) ---- */}
+      {!isLoggedIn && !hasFilters && !hasSearch && (
         <section className="relative overflow-hidden border-b border-border bg-card">
           <div className="hero-gradient absolute inset-0 opacity-60" />
           <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
@@ -146,22 +154,42 @@ export default async function GamesPage({ searchParams }: GamesPageProps) {
       {/* ---- Main content ---- */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 flex flex-col gap-10">
 
-        {/* Search prompt */}
-        <Link
-          href="/search"
-          className="flex items-center gap-3 rounded-xl border border-border bg-card px-5 py-4 text-muted-foreground hover:text-foreground hover:border-border/70 hover:bg-accent/50 transition-all"
-        >
-          <SearchIcon className="size-5 shrink-0" />
-          <span className="text-sm">Search for any game across Xbox, PlayStation, Switch, and PC…</span>
-          <kbd className="ml-auto hidden sm:flex items-center gap-1 rounded border border-border px-2 py-0.5 text-xs text-muted-foreground font-mono">
-            ⌘K
-          </kbd>
-        </Link>
+        {/* Search bar */}
+        <Suspense fallback={<div className="h-14 rounded-xl border border-border bg-card" />}>
+          <GamesSearchBar />
+        </Suspense>
 
         {/* Filter bar */}
         <Suspense fallback={<div className="h-16" />}>
           <GamesFilterBar />
         </Suspense>
+
+        {/* ---- Search results ---- */}
+        {hasSearch && (
+          <section>
+            <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
+              <SearchIcon className="size-5 text-primary" />
+              Results for &ldquo;{q}&rdquo;
+              <span className="ml-1 text-sm font-normal text-muted-foreground">
+                ({searchGames.length} game{searchGames.length !== 1 ? "s" : ""})
+              </span>
+            </h2>
+
+            {searchGames.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-12 text-center">
+                <p className="text-muted-foreground text-sm">
+                  No games found for &ldquo;{q}&rdquo;. Try a different search term.
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-5">
+                {searchGames.map((game) => (
+                  <GameCard key={game.id} game={game} size="md" />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* ---- Filtered results ---- */}
         {hasFilters && (
@@ -190,7 +218,7 @@ export default async function GamesPage({ searchParams }: GamesPageProps) {
         )}
 
         {/* ---- Default: Trending + Recently logged ---- */}
-        {!hasFilters && (
+        {!hasFilters && !hasSearch && (
           <>
             <section>
               <div className="flex items-center justify-between mb-6">
