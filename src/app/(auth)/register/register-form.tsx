@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -188,9 +189,9 @@ export function RegisterForm() {
 
       <p className="text-xs text-center text-muted-foreground">
         By creating an account you agree to our{" "}
-        <span className="underline cursor-pointer">Terms of Service</span>{" "}
+        <Link href="/terms" className="underline underline-offset-4 hover:text-primary">Terms of Service</Link>{" "}
         and{" "}
-        <span className="underline cursor-pointer">Privacy Policy</span>.
+        <Link href="/privacy" className="underline underline-offset-4 hover:text-primary">Privacy Policy</Link>.
       </p>
     </form>
     </div>
