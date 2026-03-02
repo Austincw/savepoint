@@ -134,9 +134,9 @@ export async function getGameReviews(
 export async function getTrendingGames(limit = 20) {
   return prisma.game.findMany({
     where: {
-      ratingCount: { gt: 5 },
+      ratingCount: { gte: 1 },
     },
-    orderBy: [{ hypes: "desc" }, { ratingCount: "desc" }],
+    orderBy: [{ ratingCount: "desc" }, { hypes: "desc" }, { avgRating: "desc" }],
     take: limit,
     include: gameCardInclude,
   });

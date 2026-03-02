@@ -25,10 +25,10 @@ type GameCreateInput = Omit<
 >;
 
 export function normalizeIgdbGame(igdb: IgdbGame): GameCreateInput {
-  // Build the cover URL — store the full URL so we don't need the image helper at query time
-  // Using cover_big (264x374) as the stored URL; we'll request different sizes with URL manipulation
-  const coverUrl = igdb.cover?.image_id
-    ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${igdb.cover.image_id}.jpg`
+  // Store the raw image_id as the source of truth; derive the full URL from it.
+  const igdbImageId = igdb.cover?.image_id ?? null;
+  const coverUrl = igdbImageId
+    ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${igdbImageId}.jpg`
     : null;
 
   // Use the first screenshot or artwork as the background/hero image
@@ -52,6 +52,7 @@ export function normalizeIgdbGame(igdb: IgdbGame): GameCreateInput {
     storyline: igdb.storyline ?? null,
     releaseDate,
     coverUrl,
+    igdbImageId,
     backgroundUrl,
     igdbRating: igdb.rating ?? null,
     igdbRatingCount: igdb.rating_count ?? 0,

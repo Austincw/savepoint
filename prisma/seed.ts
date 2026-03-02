@@ -6,7 +6,7 @@
  *
  * Creates:
  *   - 6 users (with bcrypt passwords for Credentials login)
- *   - 8 well-known games
+ *   - 8 well-known games (cover art fetched live from IGDB)
  *   - Game logs with ratings
  *   - Reviews with likes
  *   - Lists with entries
@@ -32,79 +32,82 @@ if (!DATABASE_URL) {
 const adapter = new PrismaPg({ connectionString: DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
 
-// ---- Game data (representative sample — no IGDB calls needed) ----
+// ---- Game data ----
+// igdbId is the authoritative IGDB numeric ID — used to fetch live cover art.
+// coverUrl is NOT hardcoded here; it is fetched from IGDB at seed time so it
+// is always correct, regardless of when the seed is run.
 
 const GAMES = [
   {
     slug: "elden-ring",
+    igdbId: 119133,
     title: "Elden Ring",
     summary:
       "An action RPG set in the Lands Between, developed by FromSoftware and published by Bandai Namco. Features an open world designed by Hidetaka Miyazaki and George R. R. Martin.",
     releaseDate: new Date("2022-02-25"),
-    coverUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/co4jni.jpg",
     igdbRating: 96,
   },
   {
     slug: "the-legend-of-zelda-breath-of-the-wild",
+    igdbId: 7346,
     title: "The Legend of Zelda: Breath of the Wild",
     summary:
       "An open-air adventure game in which Link explores the vast kingdom of Hyrule to defeat Calamity Ganon.",
     releaseDate: new Date("2017-03-03"),
-    coverUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/co3p2d.jpg",
     igdbRating: 97,
   },
   {
-    slug: "hades",
+    slug: "hades--1",
+    igdbId: 113112,
     title: "Hades",
     summary:
       "A rogue-like dungeon crawler in which you defy the god of the dead as you hack and slash out of the Underworld.",
     releaseDate: new Date("2020-09-17"),
-    coverUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/co20b3.jpg",
     igdbRating: 94,
   },
   {
     slug: "red-dead-redemption-2",
+    igdbId: 25076,
     title: "Red Dead Redemption 2",
     summary:
       "America, 1899. The end of the wild west era has begun. After a robbery gone badly wrong, Arthur Morgan and the Van der Linde gang are forced to flee.",
     releaseDate: new Date("2018-10-26"),
-    coverUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/co1q1f.jpg",
     igdbRating: 97,
   },
   {
     slug: "cyberpunk-2077",
+    igdbId: 1877,
     title: "Cyberpunk 2077",
     summary:
       "An open-world, action-adventure story set in Night City, a megalopolis obsessed with power, glamour and body modification.",
     releaseDate: new Date("2020-12-10"),
-    coverUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/co4hko.jpg",
     igdbRating: 86,
   },
   {
     slug: "god-of-war-ragnarok",
+    igdbId: 112875,
     title: "God of War: Ragnarök",
     summary:
       "Kratos and Atreus must journey to each of the Nine Realms in search of answers as Asgardian forces prepare for a prophesied battle.",
     releaseDate: new Date("2022-11-09"),
-    coverUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/co5s5v.jpg",
     igdbRating: 94,
   },
   {
     slug: "baldurs-gate-3",
+    igdbId: 119171,
     title: "Baldur's Gate 3",
     summary:
       "A story-rich RPG in which you gather your party and return to the Forgotten Realms in a tale of fellowship and betrayal.",
     releaseDate: new Date("2023-08-03"),
-    coverUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/co6ly7.jpg",
     igdbRating: 96,
   },
   {
     slug: "hollow-knight",
+    igdbId: 14593,
     title: "Hollow Knight",
     summary:
       "A challenging 2D action-adventure. Forge your own path in Hallownest, a vast and ancient underground kingdom.",
     releaseDate: new Date("2017-02-24"),
-    coverUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/co1rgi.jpg",
     igdbRating: 88,
   },
 ] as const;
@@ -133,7 +136,7 @@ const REVIEW_SNIPPETS: Record<string, string[]> = {
     "The game that redefined what open-world design means. Every mechanic feeds into every other mechanic. Climbing a mountain just to see what's on the other side never gets old.",
     "Nintendo played 4D chess with this one. Every 'trick' the physics engine allows feels intentional.",
   ],
-  "hades": [
+  "hades--1": [
     "The narrative scaffolding around a rogue-like is the best design idea in years. I failed hundreds of times and loved every second.",
     "Supergiant figured out how to make a rogue-like with story momentum. Revolutionary.",
   ],
@@ -151,15 +154,82 @@ const REVIEW_SNIPPETS: Record<string, string[]> = {
   ],
 };
 
+// ---- IGDB cover fetch ----
+
+interface IgdbCoverData {
+  imageId: string;
+  coverUrl: string;
+}
+
+async function fetchIgdbCovers(
+  igdbIds: number[]
+): Promise<Map<number, IgdbCoverData>> {
+  const clientId = process.env.IGDB_CLIENT_ID;
+  const clientSecret = process.env.IGDB_CLIENT_SECRET;
+
+  if (!clientId || !clientSecret) {
+    console.warn("   ⚠ IGDB_CLIENT_ID/SECRET not set — skipping live cover fetch");
+    return new Map();
+  }
+
+  try {
+    // Get Twitch access token
+    const tokenRes = await fetch(
+      `https://id.twitch.tv/oauth2/token?client_id=${clientId}&client_secret=${clientSecret}&grant_type=client_credentials`,
+      { method: "POST" }
+    );
+    const { access_token } = (await tokenRes.json()) as { access_token: string };
+
+    // Batch fetch all game covers in one request
+    const res = await fetch("https://api.igdb.com/v4/games", {
+      method: "POST",
+      headers: {
+        "Client-ID": clientId,
+        Authorization: `Bearer ${access_token}`,
+        "Content-Type": "text/plain",
+      },
+      body: `fields id, cover.image_id; where id = (${igdbIds.join(",")}); limit ${igdbIds.length};`,
+    });
+
+    const games = (await res.json()) as Array<{
+      id: number;
+      cover?: { image_id: string };
+    }>;
+
+    const map = new Map<number, IgdbCoverData>();
+    for (const g of games) {
+      if (g.cover?.image_id) {
+        const imageId = g.cover.image_id;
+        map.set(g.id, {
+          imageId,
+          coverUrl: `https://images.igdb.com/igdb/image/upload/t_cover_big/${imageId}.jpg`,
+        });
+      }
+    }
+    return map;
+  } catch (err) {
+    console.warn("   ⚠ IGDB cover fetch failed:", err);
+    return new Map();
+  }
+}
+
 // ---- Main ----
 
 async function main() {
   console.log("🌱 Seeding development database...\n");
 
-  // 1. Upsert games
+  // 1. Fetch live cover art from IGDB
+  console.log("🖼  Fetching game covers from IGDB...");
+  const igdbIds = GAMES.map((g) => g.igdbId);
+  const igdbCovers = await fetchIgdbCovers([...igdbIds]);
+  const coversFetched = igdbCovers.size;
+  console.log(`   ✓ ${coversFetched}/${GAMES.length} covers fetched\n`);
+
+  // 2. Upsert games
   console.log("📦 Upserting games...");
   const gameRecords: { id: string; slug: string }[] = [];
   for (const g of GAMES) {
+    const cover = igdbCovers.get(g.igdbId);
     const game = await prisma.game.upsert({
       where: { slug: g.slug },
       create: {
@@ -167,7 +237,9 @@ async function main() {
         title: g.title,
         summary: g.summary,
         releaseDate: g.releaseDate,
-        coverUrl: g.coverUrl,
+        igdbId: g.igdbId,
+        igdbImageId: cover?.imageId ?? null,
+        coverUrl: cover?.coverUrl ?? null,
         igdbRating: g.igdbRating,
         ratingCount: 0,
       },
@@ -175,7 +247,9 @@ async function main() {
         title: g.title,
         summary: g.summary,
         releaseDate: g.releaseDate,
-        coverUrl: g.coverUrl,
+        igdbId: g.igdbId,
+        igdbImageId: cover?.imageId ?? null,
+        coverUrl: cover?.coverUrl ?? null,
         igdbRating: g.igdbRating,
       },
       select: { id: true, slug: true },
@@ -184,7 +258,7 @@ async function main() {
   }
   console.log(`   ✓ ${gameRecords.length} games\n`);
 
-  // 2. Upsert users
+  // 3. Upsert users
   console.log("👤 Upserting users...");
   const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 10);
   const userRecords: { id: string; username: string | null }[] = [];
@@ -214,7 +288,7 @@ async function main() {
   const [alex, morgan, sam, dev, jordan, riley] = userRecords;
   const gameMap = Object.fromEntries(gameRecords.map((g) => [g.slug, g.id]));
 
-  // 3. Follows
+  // 4. Follows
   console.log("👥 Creating follows...");
   const followPairs = [
     [alex.id, morgan.id],
@@ -237,18 +311,18 @@ async function main() {
   }
   console.log(`   ✓ ${followPairs.length} follows\n`);
 
-  // 4. Game logs + ratings
+  // 5. Game logs + ratings
   console.log("🎮 Creating game logs...");
   const logEntries = [
     // Alex — Soulslike fan
     { userId: alex.id, slug: "elden-ring", status: "COMPLETED" as const, rating: 5.0, playtimeMinutes: 7200 },
     { userId: alex.id, slug: "hollow-knight", status: "BEATEN" as const, rating: 4.5, playtimeMinutes: 1800 },
-    { userId: alex.id, slug: "hades", status: "COMPLETED" as const, rating: 4.5, playtimeMinutes: 3600 },
+    { userId: alex.id, slug: "hades--1", status: "COMPLETED" as const, rating: 4.5, playtimeMinutes: 3600 },
     { userId: alex.id, slug: "baldurs-gate-3", status: "PLAYING" as const, rating: null, playtimeMinutes: 2400 },
 
     // Morgan — Nintendo fan
     { userId: morgan.id, slug: "the-legend-of-zelda-breath-of-the-wild", status: "COMPLETED" as const, rating: 5.0, playtimeMinutes: 5400 },
-    { userId: morgan.id, slug: "hades", status: "BEATEN" as const, rating: 4.0, playtimeMinutes: 1200 },
+    { userId: morgan.id, slug: "hades--1", status: "BEATEN" as const, rating: 4.0, playtimeMinutes: 1200 },
     { userId: morgan.id, slug: "hollow-knight", status: "SHELVED" as const, rating: 3.5, playtimeMinutes: 600 },
     { userId: morgan.id, slug: "elden-ring", status: "DROPPED" as const, rating: 3.0, playtimeMinutes: 300 },
 
@@ -265,7 +339,7 @@ async function main() {
 
     // Riley — indie fan
     { userId: riley.id, slug: "hollow-knight", status: "COMPLETED" as const, rating: 5.0, playtimeMinutes: 3600 },
-    { userId: riley.id, slug: "hades", status: "COMPLETED" as const, rating: 5.0, playtimeMinutes: 4800 },
+    { userId: riley.id, slug: "hades--1", status: "COMPLETED" as const, rating: 5.0, playtimeMinutes: 4800 },
     { userId: riley.id, slug: "elden-ring", status: "WANT_TO_PLAY" as const, rating: null, playtimeMinutes: 0 },
   ];
 
@@ -291,7 +365,7 @@ async function main() {
   }
   console.log(`   ✓ ${logEntries.length} game logs\n`);
 
-  // 5. Update rating stats on games
+  // 6. Update rating stats on games
   console.log("⭐ Updating game rating stats...");
   for (const game of gameRecords) {
     const logs = await prisma.gameLog.findMany({
@@ -311,7 +385,7 @@ async function main() {
   }
   console.log("   ✓ Done\n");
 
-  // 6. Reviews
+  // 7. Reviews
   console.log("📝 Creating reviews...");
   const reviewsToCreate = [
     { userId: alex.id, slug: "elden-ring", rating: 5.0, bodyKey: "elden-ring", idx: 0 },
@@ -320,7 +394,7 @@ async function main() {
     { userId: riley.id, slug: "hollow-knight", rating: 5.0, bodyKey: "hollow-knight", idx: 0 },
     { userId: sam.id, slug: "red-dead-redemption-2", rating: 5.0, bodyKey: "red-dead-redemption-2", idx: 0 },
     { userId: jordan.id, slug: "baldurs-gate-3", rating: 5.0, bodyKey: "baldurs-gate-3", idx: 0 },
-    { userId: alex.id, slug: "hades", rating: 4.5, bodyKey: "hades", idx: 0 },
+    { userId: alex.id, slug: "hades--1", rating: 4.5, bodyKey: "hades--1", idx: 0 },
   ];
 
   const reviewIds: string[] = [];
@@ -351,12 +425,11 @@ async function main() {
   }
   console.log(`   ✓ ${reviewIds.length} reviews\n`);
 
-  // 7. Review likes
+  // 8. Review likes
   console.log("❤️  Creating review likes...");
   const allUserIds = userRecords.map((u) => u.id);
   let likeCount = 0;
   for (const reviewId of reviewIds.slice(0, 4)) {
-    // Sample random users to like each review
     const likers = allUserIds.filter(() => Math.random() > 0.5);
     for (const userId of likers) {
       await prisma.reviewLike.upsert({
@@ -369,7 +442,7 @@ async function main() {
   }
   console.log(`   ✓ ${likeCount} likes\n`);
 
-  // 8. Lists
+  // 9. Lists
   console.log("📋 Creating lists...");
   const lists = [
     {
@@ -388,7 +461,7 @@ async function main() {
       userId: riley.id,
       title: "Indie Masterpieces",
       description: "Proof that small teams make big games.",
-      slugs: ["hollow-knight", "hades"],
+      slugs: ["hollow-knight", "hades--1"],
     },
   ];
 
@@ -421,11 +494,10 @@ async function main() {
   }
   console.log(`   ✓ ${lists.length} lists\n`);
 
-  // 9. Activity records
+  // 10. Activity records
   console.log("📡 Creating activity records...");
   let activityCount = 0;
 
-  // LOG_GAME activities for each completed/beaten log
   const completedLogs = logEntries.filter(
     (e) => e.status === "COMPLETED" || e.status === "BEATEN"
   );
@@ -454,7 +526,6 @@ async function main() {
     }
   }
 
-  // FOLLOW_USER activities
   for (const [followerId, followingId] of followPairs.slice(0, 4)) {
     const exists = await prisma.activity.findFirst({
       where: { userId: followerId, targetUserId: followingId, type: "FOLLOW_USER" },

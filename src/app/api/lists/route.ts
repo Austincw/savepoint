@@ -20,17 +20,26 @@ export async function GET(req: NextRequest) {
   const mine = searchParams.get("mine") === "true";
   const limit = Math.min(parseInt(searchParams.get("limit") ?? "20", 10), 50);
 
+  const cursor = searchParams.get("cursor");
+  const cursorDate = cursor ? new Date(cursor) : null;
+
   if (mine) {
     const user = await getSessionUser(req);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const lists = await getUserLists(user.id, { includePrivate: true, limit });
-    return NextResponse.json(lists);
+    const raw = await getUserLists(user.id, { includePrivate: true, limit, cursor: cursorDate });
+    const hasMore = raw.length > limit;
+    const items = hasMore ? raw.slice(0, limit) : raw;
+    const nextCursor = hasMore ? items[items.length - 1]?.createdAt.toISOString() ?? null : null;
+    return NextResponse.json({ items, nextCursor });
   }
 
-  const lists = await getPublicLists({ sort, limit });
-  return NextResponse.json(lists);
+  const raw = await getPublicLists({ sort, limit, cursor: cursorDate });
+  const hasMore = raw.length > limit;
+  const items = hasMore ? raw.slice(0, limit) : raw;
+  const nextCursor = hasMore ? items[items.length - 1]?.createdAt.toISOString() ?? null : null;
+  return NextResponse.json({ items, nextCursor });
 }
 
 const createListSchema = z.object({

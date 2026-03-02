@@ -135,6 +135,7 @@ model Game {
   storyline       String?   @db.Text
   releaseDate     DateTime?
   coverUrl        String?             // Full URL (IGDB image hash or Steam URL)
+  igdbImageId     String?             // IGDB cover image_id (e.g. "co4rs3") — source of truth
   backgroundUrl   String?             // Hero/screenshot image URL
 
   // IGDB-specific
