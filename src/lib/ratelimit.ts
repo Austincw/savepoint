@@ -48,6 +48,14 @@ const limiters = {
     prefix: "rl:writes",
     analytics: true,
   }),
+
+  // Contact form: 5 submissions per hour per IP
+  contact: new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(5, "1 h"),
+    prefix: "rl:contact",
+    analytics: true,
+  }),
 } as const;
 
 export type LimiterKey = keyof typeof limiters;

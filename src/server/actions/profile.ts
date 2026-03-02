@@ -7,6 +7,65 @@ import { invalidateUser } from "@/lib/cache";
 import { createServiceClient, STORAGE_BUCKETS, getStorageUrl } from "@/lib/supabase";
 import type { ActionResult } from "./log-game";
 
+export async function deleteAccount(): Promise<ActionResult<void>> {
+  const session = await auth();
+  if (!session?.user?.id) return { success: false, error: "You must be signed in." };
+
+  const userId = session.user.id;
+
+  try {
+    // 1. Collect game IDs where this user had a rating so we can
+    //    recalculate community averages after their data is removed.
+    const ratedLogs = await prisma.gameLog.findMany({
+      where: { userId, rating: { not: null } },
+      select: { gameId: true },
+    });
+    const affectedGameIds = [...new Set(ratedLogs.map((l) => l.gameId))];
+
+    // 2. Delete the user — onDelete: Cascade handles all child records:
+    //    GameLog, Review, ReviewLike, Comment, CommentLike, GameList,
+    //    GameListLike, Follow, Activity, Notification, PlatformAccount,
+    //    UserAchievement, Session, Account, MobileRefreshToken.
+    await prisma.user.delete({ where: { id: userId } });
+
+    // 3. Recalculate avgRating + ratingCount + ratingHistogram for
+    //    every game the user had rated (their GameLog rows are now gone).
+    if (affectedGameIds.length > 0) {
+      await Promise.all(
+        affectedGameIds.map(async (gameId) => {
+          const remaining = await prisma.gameLog.findMany({
+            where: { gameId, rating: { not: null } },
+            select: { rating: true },
+          });
+          const ratings = remaining.map((l) => l.rating as number);
+          const avg =
+            ratings.length > 0
+              ? ratings.reduce((sum, r) => sum + r, 0) / ratings.length
+              : 0;
+          const histogram: Record<string, number> = {};
+          ratings.forEach((r) => {
+            const key = r.toFixed(1);
+            histogram[key] = (histogram[key] ?? 0) + 1;
+          });
+          await prisma.game.update({
+            where: { id: gameId },
+            data: {
+              avgRating: avg,
+              ratingCount: ratings.length,
+              ratingHistogram: ratings.length > 0 ? histogram : undefined,
+            },
+          });
+        })
+      );
+    }
+
+    return { success: true, data: undefined };
+  } catch (error) {
+    console.error("[deleteAccount]", error);
+    return { success: false, error: "Failed to delete account. Please try again." };
+  }
+}
+
 const profileSchema = z.object({
   displayName: z.string().min(1).max(60).trim().optional(),
   bio: z.string().max(300).trim().optional().nullable(),

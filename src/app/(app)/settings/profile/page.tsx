@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { getUserById } from "@/server/queries/users";
 import { ProfileSettingsForm } from "./profile-settings-form";
+import { DeleteAccountButton } from "./delete-account-button";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Profile Settings — Savepoint" };
@@ -32,6 +33,17 @@ export default async function ProfileSettingsPage() {
         }}
         username={user.username ?? ""}
       />
+
+      {/* Danger zone */}
+      <div className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-5">
+        <h3 className="text-sm font-semibold text-destructive">Danger zone</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Permanently delete your account and all associated data. This cannot be undone.
+        </p>
+        <div className="mt-4">
+          <DeleteAccountButton />
+        </div>
+      </div>
     </div>
   );
 }
