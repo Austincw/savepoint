@@ -5,14 +5,13 @@ import Image from "next/image";
 import { GameCard } from "@/components/game/game-card";
 import { GamesFilterBar } from "@/components/game/games-filter-bar";
 import { GamesSearchBar } from "@/components/game/games-search-bar";
+import { GamesSearchResults } from "@/components/game/games-search-results";
 import { IGDB_GENRES, IGDB_PLATFORMS } from "@/lib/game-filters";
 import { getTrendingGames, getRecentlyLoggedGames } from "@/server/queries/games";
-import { getIgdbGamesByFilter, searchIgdbGames } from "@/lib/igdb";
+import { getIgdbGamesByFilter } from "@/lib/igdb";
 import type { IgdbGame } from "@/lib/igdb";
-import type { Game } from "@/lib/db";
-import { syncIgdbSearchResults } from "@/server/igdb/sync";
 import { auth } from "@/lib/auth";
-import { GamepadIcon, TrendingUpIcon, ClockIcon, SearchIcon } from "lucide-react";
+import { GamepadIcon, TrendingUpIcon, ClockIcon } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Discover Games — Savepoint",
@@ -92,16 +91,13 @@ export default async function GamesPage({ searchParams }: GamesPageProps) {
   const hasSearch   = q.length >= 2;
   const hasFilters  = !hasSearch && (genreIds.length > 0 || platformIds.length > 0);
 
-  const [session, trendingGames, recentGames, filteredGames, searchGames] = await Promise.all([
+  const [session, trendingGames, recentGames, filteredGames] = await Promise.all([
     auth(),
     hasSearch || hasFilters ? Promise.resolve([]) : getTrendingGames(20),
     hasSearch || hasFilters ? Promise.resolve([]) : getRecentlyLoggedGames(20),
     hasFilters
       ? getIgdbGamesByFilter({ genreIds, platformIds, limit: 40 }).catch(() => [] as IgdbGame[])
       : Promise.resolve([] as IgdbGame[]),
-    hasSearch
-      ? searchIgdbGames(q, 40).then(syncIgdbSearchResults).catch(() => [] as Game[])
-      : Promise.resolve([] as Game[]),
   ]);
 
   const isLoggedIn = !!session?.user?.id;
@@ -164,32 +160,8 @@ export default async function GamesPage({ searchParams }: GamesPageProps) {
           <GamesFilterBar />
         </Suspense>
 
-        {/* ---- Search results ---- */}
-        {hasSearch && (
-          <section>
-            <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
-              <SearchIcon className="size-5 text-primary" />
-              Results for &ldquo;{q}&rdquo;
-              <span className="ml-1 text-sm font-normal text-muted-foreground">
-                ({searchGames.length} game{searchGames.length !== 1 ? "s" : ""})
-              </span>
-            </h2>
-
-            {searchGames.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border p-12 text-center">
-                <p className="text-muted-foreground text-sm">
-                  No games found for &ldquo;{q}&rdquo;. Try a different search term.
-                </p>
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-5">
-                {searchGames.map((game) => (
-                  <GameCard key={game.id} game={game} size="md" />
-                ))}
-              </div>
-            )}
-          </section>
-        )}
+        {/* ---- Search results (client-side, same path as nav bar) ---- */}
+        {hasSearch && <GamesSearchResults query={q} />}
 
         {/* ---- Filtered results ---- */}
         {hasFilters && (
