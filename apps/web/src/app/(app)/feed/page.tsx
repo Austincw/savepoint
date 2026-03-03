@@ -106,6 +106,14 @@ function ActivityCard({ item }: { item: ActivityItem }) {
             {displayName}
           </Link>
           <span className="text-sm text-muted-foreground">{getActivityText(item)}</span>
+          {item.type === "FOLLOW_USER" && (
+            <Link
+              href={metadata.targetUsername ? `/users/${metadata.targetUsername}` : "#"}
+              className="text-sm font-medium hover:text-primary transition-colors"
+            >
+              {(metadata.targetDisplayName as string | null) ?? (metadata.targetUsername as string | null) ?? "someone"}
+            </Link>
+          )}
           {item.game && (
             <Link
               href={`/games/${item.game.slug}`}

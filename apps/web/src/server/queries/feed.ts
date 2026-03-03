@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { getFollowingIds } from "./users";
 import { getCachedFeed, setCachedFeed, invalidateFeedCache } from "@/lib/cache";
 import { buildPaginatedResult, decodeCursor } from "@/lib/pagination";
 import type { ActivityType } from "@/lib/db";
@@ -95,11 +94,12 @@ export async function getFeedPage(
     }
   }
 
-  const followingIds = await getFollowingIds(userId);
-  // Include the viewer's own activity in their feed
-  const userIds = [userId, ...followingIds];
+  const followRecords = await prisma.follow.findMany({
+    where: { followerId: userId },
+    select: { followingId: true, createdAt: true },
+  });
 
-  const activities = await queryFeedPage(userIds, decodedCursor, limit + 1);
+  const activities = await queryFeedPage(userId, followRecords, decodedCursor, limit + 1);
 
   if (!decodedCursor) {
     // Cache the raw first page for future requests
@@ -110,15 +110,29 @@ export async function getFeedPage(
 }
 
 async function queryFeedPage(
-  userIds: string[],
+  userId: string,
+  followRecords: { followingId: string; createdAt: Date }[],
   cursor: Date | null,
   limit: number
 ) {
-  return prisma.activity.findMany({
-    where: {
-      userId: { in: userIds },
-      ...(cursor ? { createdAt: { lt: cursor } } : {}),
+  // Own activity — no follow-date restriction, just cursor pagination
+  const ownCondition: Prisma.ActivityWhereInput = {
+    userId,
+    ...(cursor ? { createdAt: { lt: cursor } } : {}),
+  };
+
+  // Per-followed-user: only activity that occurred AFTER the follow, so new
+  // follows don't flood the feed with old history.
+  const followConditions: Prisma.ActivityWhereInput[] = followRecords.map((f) => ({
+    userId: f.followingId,
+    createdAt: {
+      gte: f.createdAt,
+      ...(cursor ? { lt: cursor } : {}),
     },
+  }));
+
+  return prisma.activity.findMany({
+    where: { OR: [ownCondition, ...followConditions] },
     orderBy: { createdAt: "desc" },
     take: limit,
     select: activitySelect,

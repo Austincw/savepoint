@@ -41,24 +41,34 @@ export async function toggleFollow(
 
       return { success: true, data: { following: false } };
     } else {
-      // Follow
+      // Follow — fetch both users in parallel for activity metadata + notifications
+      const [follower, targetUser] = await Promise.all([
+        prisma.user.findUnique({
+          where: { id: followerId },
+          select: { username: true, displayName: true, name: true, avatarUrl: true, image: true },
+        }),
+        prisma.user.findUnique({
+          where: { id: targetUserId },
+          select: { username: true, displayName: true, name: true },
+        }),
+      ]);
+
       await prisma.follow.create({
         data: { followerId, followingId: targetUserId },
       });
 
-      // Record activity
+      // Record activity — store target user name in metadata so the feed can
+      // display "Alex followed Jordan" without a separate DB join.
       await prisma.activity.create({
         data: {
           userId: followerId,
           type: "FOLLOW_USER",
           targetUserId,
+          metadata: {
+            targetUsername: targetUser?.username ?? null,
+            targetDisplayName: targetUser?.displayName ?? targetUser?.name ?? targetUser?.username ?? null,
+          },
         },
-      });
-
-      // Notify the followed user (via job queue — non-blocking)
-      const follower = await prisma.user.findUnique({
-        where: { id: followerId },
-        select: { username: true, displayName: true, name: true, avatarUrl: true, image: true },
       });
 
       await enqueueJob({
@@ -78,12 +88,7 @@ export async function toggleFollow(
       await invalidateFollowerFeeds([followerId]);
 
       // Invalidate profile caches for both users (follower/following counts change)
-      const [followerUser, targetUser] = await Promise.all([
-        prisma.user.findUnique({ where: { id: followerId }, select: { username: true } }),
-        prisma.user.findUnique({ where: { id: targetUserId }, select: { username: true } }),
-      ]);
-
-      if (followerUser?.username) invalidateUser(followerUser.username);
+      if (follower?.username) invalidateUser(follower.username);
       if (targetUser?.username) invalidateUser(targetUser.username);
 
       return { success: true, data: { following: true } };
