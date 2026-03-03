@@ -136,7 +136,7 @@ export interface ActivityItem {
   id: string;
   type: string;
   createdAt: string;
-  actor: {
+  user: {
     id: string;
     username: string | null;
     displayName: string | null;
@@ -154,15 +154,12 @@ export interface ActivityItem {
     id: string;
     title: string;
   } | null;
-  targetUser?: {
-    id: string;
-    username: string | null;
-    displayName: string | null;
-  } | null;
   metadata?: {
     status?: string;
     rating?: number | null;
     playtimeMinutes?: number | null;
+    targetUsername?: string | null;
+    targetDisplayName?: string | null;
   } | null;
 }
 

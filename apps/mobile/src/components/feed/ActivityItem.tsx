@@ -36,7 +36,7 @@ interface Props {
 }
 
 export function ActivityItem({ item }: Props) {
-  const actor = item.actor;
+  const actor = item.user;
   const actorName =
     actor.displayName ?? actor.username ?? actor.name ?? "Unknown";
   const avatarUri = actor.avatarUrl ?? actor.image;
@@ -101,29 +101,27 @@ export function ActivityItem({ item }: Props) {
           </View>
         );
 
-      case "FOLLOW_USER":
+      case "FOLLOW_USER": {
+        const targetUsername = item.metadata?.targetUsername;
+        const targetName =
+          item.metadata?.targetDisplayName ?? targetUsername ?? "someone";
         return (
           <View style={styles.row}>
             <TouchableOpacity onPress={handleActorPress}>
               <Text style={styles.actorName}>{actorName}</Text>
             </TouchableOpacity>
             <Text style={styles.verb}> followed </Text>
-            {item.targetUser && (
-              <TouchableOpacity
-                onPress={() =>
-                  item.targetUser?.username &&
-                  router.push(`/(tabs)/profile/${item.targetUser.username}`)
-                }
-              >
-                <Text style={styles.actorName}>
-                  {item.targetUser.displayName ??
-                    item.targetUser.username ??
-                    "someone"}
-                </Text>
-              </TouchableOpacity>
-            )}
+            <TouchableOpacity
+              onPress={() =>
+                targetUsername &&
+                router.push(`/(tabs)/profile/${targetUsername}`)
+              }
+            >
+              <Text style={styles.actorName}>{targetName}</Text>
+            </TouchableOpacity>
           </View>
         );
+      }
 
       case "CREATE_LIST":
         return (
