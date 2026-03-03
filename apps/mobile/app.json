@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "Savepoint",
+    "slug": "savepoint-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "savepoint",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0f0f10"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.savepoint.app",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Used to update your profile photo.",
+        "NSCameraUsageDescription": "Used to take a profile photo."
+      }
+    },
+    "android": {
+      "package": "com.savepoint.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0f0f10"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#3b82f6"
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "CHANGE_ME_EAS_PROJECT_ID"
+      }
+    }
+  }
+}
