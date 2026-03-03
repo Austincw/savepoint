@@ -1,0 +1,55 @@
+import { type NextRequest, NextResponse } from "next/server";
+import { withRateLimit } from "@/lib/ratelimit";
+import { getUserByUsername } from "@/server/queries/users";
+import { getUserAchievementsPage } from "@/server/queries/platform-accounts";
+import type { ExternalPlatform } from "@/generated/prisma/client";
+
+export const runtime = "nodejs";
+
+interface RouteContext {
+  params: Promise<{ username: string }>;
+}
+
+// GET /api/users/[username]/achievements?platform=STEAM&cursor=<id>&limit=30
+export async function GET(req: NextRequest, context: RouteContext) {
+  const limited = await withRateLimit(req, "api");
+  if (limited) return limited;
+
+  const { username } = await context.params;
+  const profile = await getUserByUsername(username);
+  if (!profile) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+
+  const { searchParams } = req.nextUrl;
+  const platform = searchParams.get("platform") as ExternalPlatform | null;
+  const cursor = searchParams.get("cursor") ?? undefined;
+  const limit = Math.min(parseInt(searchParams.get("limit") ?? "30", 10), 50);
+
+  const { data, hasMore, nextCursor } = await getUserAchievementsPage(
+    profile.id,
+    { platform: platform ?? undefined, cursor, limit }
+  );
+
+  const items = data.map((ua) => ({
+    id: ua.id,
+    earnedAt: ua.earnedAt.toISOString(),
+    isSpoiler: ua.isSpoiler,
+    achievement: {
+      id: ua.achievement.id,
+      title: ua.achievement.title,
+      description: ua.achievement.description,
+      iconUrl: ua.achievement.iconUrl,
+      platform: ua.achievement.platform,
+      isRare: ua.achievement.isRare,
+      rarityPct: ua.achievement.rarityPct,
+      points: ua.achievement.points,
+      game: ua.achievement.game,
+    },
+  }));
+
+  return NextResponse.json({
+    items,
+    nextCursor: nextCursor ?? null,
+  });
+}
