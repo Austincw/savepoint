@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { getFeed } from "@/api/feed";
 import { ActivityItem } from "@/components/feed/ActivityItem";
@@ -43,8 +44,9 @@ export default function FeedScreen() {
   }
 
   return (
+    <SafeAreaView style={styles.container} edges={["top"]}>
     <FlatList
-      style={styles.container}
+      style={{ flex: 1 }}
       data={items}
       renderItem={renderItem}
       keyExtractor={(item) => item.id}
@@ -76,6 +78,7 @@ export default function FeedScreen() {
         />
       }
     />
+    </SafeAreaView>
   );
 }
 
