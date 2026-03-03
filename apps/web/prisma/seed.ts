@@ -86,16 +86,16 @@ const GAMES = [
   {
     slug: "god-of-war-ragnarok",
     igdbId: 112875,
-    title: "God of War: Ragnarök",
+    title: "God of War Ragnarök",
     summary:
       "Kratos and Atreus must journey to each of the Nine Realms in search of answers as Asgardian forces prepare for a prophesied battle.",
     releaseDate: new Date("2022-11-09"),
     igdbRating: 94,
   },
   {
-    slug: "baldurs-gate-3",
+    slug: "baldurs-gate-iii",
     igdbId: 119171,
-    title: "Baldur's Gate 3",
+    title: "Baldur's Gate III",
     summary:
       "A story-rich RPG in which you gather your party and return to the Forgotten Realms in a tale of fellowship and betrayal.",
     releaseDate: new Date("2023-08-03"),
@@ -144,7 +144,7 @@ const REVIEW_SNIPPETS: Record<string, string[]> = {
     "The most immersive open world ever put to screen. Arthur Morgan is one of gaming's all-time great protagonists.",
     "A slow burn that absolutely pays off. The epilogue wrecked me.",
   ],
-  "baldurs-gate-3": [
+  "baldurs-gate-iii": [
     "1000 hours in and I've seen maybe 60% of the content. The density of reactivity is unlike anything in the genre.",
     "Finally, a worthy successor to the CRPG throne. Co-op makes it even better.",
   ],
@@ -225,7 +225,10 @@ async function main() {
   const coversFetched = igdbCovers.size;
   console.log(`   ✓ ${coversFetched}/${GAMES.length} covers fetched\n`);
 
-  // 2. Upsert games
+  // 2. Rename any games whose IGDB canonical slug changed (preserves related records)
+  await prisma.game.updateMany({ where: { slug: "baldurs-gate-3" }, data: { slug: "baldurs-gate-iii" } });
+
+  // 3. Upsert games
   console.log("📦 Upserting games...");
   const gameRecords: { id: string; slug: string }[] = [];
   for (const g of GAMES) {
@@ -318,7 +321,7 @@ async function main() {
     { userId: alex.id, slug: "elden-ring", status: "COMPLETED" as const, rating: 5.0, playtimeMinutes: 7200 },
     { userId: alex.id, slug: "hollow-knight", status: "BEATEN" as const, rating: 4.5, playtimeMinutes: 1800 },
     { userId: alex.id, slug: "hades--1", status: "COMPLETED" as const, rating: 4.5, playtimeMinutes: 3600 },
-    { userId: alex.id, slug: "baldurs-gate-3", status: "PLAYING" as const, rating: null, playtimeMinutes: 2400 },
+    { userId: alex.id, slug: "baldurs-gate-iii", status: "PLAYING" as const, rating: null, playtimeMinutes: 2400 },
 
     // Morgan — Nintendo fan
     { userId: morgan.id, slug: "the-legend-of-zelda-breath-of-the-wild", status: "COMPLETED" as const, rating: 5.0, playtimeMinutes: 5400 },
@@ -333,7 +336,7 @@ async function main() {
     { userId: sam.id, slug: "god-of-war-ragnarok", status: "BEATEN" as const, rating: 4.5, playtimeMinutes: 3000 },
 
     // Jordan — RPG fan
-    { userId: jordan.id, slug: "baldurs-gate-3", status: "COMPLETED" as const, rating: 5.0, playtimeMinutes: 18000 },
+    { userId: jordan.id, slug: "baldurs-gate-iii", status: "COMPLETED" as const, rating: 5.0, playtimeMinutes: 18000 },
     { userId: jordan.id, slug: "red-dead-redemption-2", status: "BEATEN" as const, rating: 4.5, playtimeMinutes: 8400 },
     { userId: jordan.id, slug: "cyberpunk-2077", status: "PLAYING" as const, rating: null, playtimeMinutes: 2400 },
 
@@ -393,7 +396,7 @@ async function main() {
     { userId: morgan.id, slug: "the-legend-of-zelda-breath-of-the-wild", rating: 5.0, bodyKey: "the-legend-of-zelda-breath-of-the-wild", idx: 0 },
     { userId: riley.id, slug: "hollow-knight", rating: 5.0, bodyKey: "hollow-knight", idx: 0 },
     { userId: sam.id, slug: "red-dead-redemption-2", rating: 5.0, bodyKey: "red-dead-redemption-2", idx: 0 },
-    { userId: jordan.id, slug: "baldurs-gate-3", rating: 5.0, bodyKey: "baldurs-gate-3", idx: 0 },
+    { userId: jordan.id, slug: "baldurs-gate-iii", rating: 5.0, bodyKey: "baldurs-gate-iii", idx: 0 },
     { userId: alex.id, slug: "hades--1", rating: 4.5, bodyKey: "hades--1", idx: 0 },
   ];
 
@@ -455,7 +458,7 @@ async function main() {
       userId: sam.id,
       title: "Best Stories in Gaming",
       description: "Games where narrative is the star.",
-      slugs: ["red-dead-redemption-2", "god-of-war-ragnarok", "baldurs-gate-3"],
+      slugs: ["red-dead-redemption-2", "god-of-war-ragnarok", "baldurs-gate-iii"],
     },
     {
       userId: riley.id,
