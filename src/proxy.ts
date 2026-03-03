@@ -14,18 +14,14 @@ import { NextResponse } from "next/server";
 // 3. Public route passthrough
 // ============================================================
 
-// Routes requiring authentication (prefix match)
+// Page routes requiring authentication (prefix match).
+// NOTE: API routes (/api/*) are intentionally excluded — they handle their own
+// auth via getSessionUser(req) and return JSON 401 responses. Including API routes
+// here would cause Bearer-token mobile requests to get 307 redirects instead of 401.
 const PROTECTED_PREFIXES = [
   "/feed",
   "/settings",
   "/onboarding",
-  "/api/logs",
-  "/api/feed",
-  "/api/notifications",
-  "/api/achievements",
-  "/api/steam",
-  // /api/reviews, /api/lists, /api/users have public GET endpoints;
-  // their route handlers check auth on write operations individually
 ];
 
 // Routes that authenticated users should NOT access (redirect to /feed)
