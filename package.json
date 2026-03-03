@@ -14,6 +14,9 @@
   },
   "packageManager": "pnpm@10.30.3",
   "pnpm": {
+    "overrides": {
+      "react-native-worklets": "0.7.2"
+    },
     "onlyBuiltDependencies": [
       "@prisma/engines",
       "esbuild",
