@@ -25,14 +25,18 @@ export const authConfig: NextAuthConfig = {
       clientId: process.env.AUTH_GOOGLE_ID!,
       clientSecret: process.env.AUTH_GOOGLE_SECRET!,
     }),
-    Discord({
-      clientId: process.env.AUTH_DISCORD_ID!,
-      clientSecret: process.env.AUTH_DISCORD_SECRET!,
-    }),
-    Twitch({
-      clientId: process.env.AUTH_TWITCH_ID!,
-      clientSecret: process.env.AUTH_TWITCH_SECRET!,
-    }),
+    ...(process.env.AUTH_DISCORD_ID && process.env.AUTH_DISCORD_SECRET
+      ? [Discord({
+          clientId: process.env.AUTH_DISCORD_ID,
+          clientSecret: process.env.AUTH_DISCORD_SECRET,
+        })]
+      : []),
+    ...(process.env.AUTH_TWITCH_ID && process.env.AUTH_TWITCH_SECRET
+      ? [Twitch({
+          clientId: process.env.AUTH_TWITCH_ID,
+          clientSecret: process.env.AUTH_TWITCH_SECRET,
+        })]
+      : []),
     // Credentials omitted — bcrypt is not edge-compatible
   ],
 
