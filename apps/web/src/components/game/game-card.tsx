@@ -111,7 +111,7 @@ export function GameCard({ game, size = "md", className = "" }: GameCardProps) {
             {platformLabels.map((label) => (
               <Badge
                 key={label}
-                variant="secondary"
+                variant="tertiary"
                 className="h-4 px-1.5 text-[10px] font-medium"
               >
                 {label}

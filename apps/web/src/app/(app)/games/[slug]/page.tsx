@@ -261,7 +261,7 @@ export default async function GamePage({ params }: GamePageProps) {
               {genres.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {genres.map((genre) => (
-                    <Badge key={genre.id} variant="secondary" className="text-xs">
+                    <Badge key={genre.id} variant="tertiary" className="text-xs">
                       {genre.name}
                     </Badge>
                   ))}
@@ -555,7 +555,7 @@ export default async function GamePage({ params }: GamePageProps) {
                   <span className="text-muted-foreground">Genres</span>
                   <div className="flex flex-wrap gap-1">
                     {genres.map((g) => (
-                      <Badge key={g.id} variant="secondary" className="text-xs">
+                      <Badge key={g.id} variant="tertiary" className="text-xs">
                         {g.name}
                       </Badge>
                     ))}
