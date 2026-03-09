@@ -25,6 +25,8 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-foreground: var(--tertiary-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -33,36 +35,43 @@
 
 /* ============================================================
    Savepoint — Dark-first gaming platform
-   Primary: Savepoint green (oklch ~0.72 0.17 155)
-   Stars: Warm gold
-   Base: Midnight navy-grey (slightly brighter than pitch-black)
+   1. #010102 — near-black base
+   2. #0C062E — deep blue surface (cards)
+   3. #23143C — dark purple raised surface (accents/hover)
+   4. #A7C4C2 — muted teal (tags/badges)
+   5. #6BAA75 — green (interactive/buttons)
    ============================================================ */
 
 :root {
   --radius: 0.5rem;
 
-  /* Savepoint always uses dark mode — gaming platforms are dark */
-  --background: oklch(0.13 0.008 240);
+  --background: #010102;
   --foreground: oklch(0.95 0 0);
-  --card: oklch(0.18 0.009 240);
+  --card: #0C062E;
   --card-foreground: oklch(0.95 0 0);
-  --popover: oklch(0.18 0.009 240);
+  --popover: #0C062E;
   --popover-foreground: oklch(0.95 0 0);
 
-  /* Savepoint green — the signature color */
-  --primary: oklch(0.72 0.17 155);
-  --primary-foreground: oklch(0.1 0 0);
+  /* #6BAA75 green as the primary interactive color */
+  --primary: #6BAA75;
+  --primary-foreground: #010102;
 
-  --secondary: oklch(0.25 0.01 240);
+  /* #23143C as raised surfaces */
+  --secondary: #23143C;
   --secondary-foreground: oklch(0.95 0 0);
-  --muted: oklch(0.23 0.01 240);
+  --muted: #23143C;
   --muted-foreground: oklch(0.62 0 0);
-  --accent: oklch(0.25 0.01 240);
+  --accent: #23143C;
   --accent-foreground: oklch(0.95 0 0);
+
   --destructive: oklch(0.65 0.22 25);
   --border: oklch(1 0 0 / 12%);
   --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.72 0.17 155);
+  --ring: #6BAA75;
+
+  /* #A7C4C2 muted teal as tertiary (tags/badges) */
+  --tertiary: #A7C4C2;
+  --tertiary-foreground: #010102;
 
   /* Star rating — warm gold */
   --star-filled: oklch(0.80 0.16 80);
@@ -71,24 +80,26 @@
 
 /* Keep .dark class identical to :root since we're always dark */
 .dark {
-  --background: oklch(0.13 0.008 240);
+  --background: #010102;
   --foreground: oklch(0.95 0 0);
-  --card: oklch(0.18 0.009 240);
+  --card: #0C062E;
   --card-foreground: oklch(0.95 0 0);
-  --popover: oklch(0.18 0.009 240);
+  --popover: #0C062E;
   --popover-foreground: oklch(0.95 0 0);
-  --primary: oklch(0.72 0.17 155);
-  --primary-foreground: oklch(0.1 0 0);
-  --secondary: oklch(0.25 0.01 240);
+  --primary: #6BAA75;
+  --primary-foreground: #010102;
+  --secondary: #23143C;
   --secondary-foreground: oklch(0.95 0 0);
-  --muted: oklch(0.23 0.01 240);
+  --muted: #23143C;
   --muted-foreground: oklch(0.62 0 0);
-  --accent: oklch(0.25 0.01 240);
+  --accent: #23143C;
   --accent-foreground: oklch(0.95 0 0);
   --destructive: oklch(0.65 0.22 25);
   --border: oklch(1 0 0 / 12%);
   --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.72 0.17 155);
+  --ring: #6BAA75;
+  --tertiary: #A7C4C2;
+  --tertiary-foreground: #010102;
 }
 
 @layer base {
@@ -140,8 +151,8 @@
     background: linear-gradient(
       to bottom,
       transparent 0%,
-      oklch(0.13 0.008 240 / 70%) 60%,
-      oklch(0.13 0.008 240) 100%
+      color-mix(in srgb, #010102 70%, transparent) 60%,
+      #010102 100%
     );
   }
 
