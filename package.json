@@ -6,7 +6,8 @@
     "dev:mobile": "turbo dev --filter=@savepoint/mobile",
     "build": "turbo build",
     "typecheck": "turbo typecheck",
-    "lint": "turbo lint"
+    "lint": "turbo lint",
+    "test": "turbo test"
   },
   "devDependencies": {
     "turbo": "latest",

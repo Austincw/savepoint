@@ -1,7 +1,14 @@
 import https from "https";
 
-const CLIENT_ID = "1icf7xw47gedtbtimn2u69u7lm4ji6";
-const CLIENT_SECRET = "v5xlssmflaikkb3mktfa6ae2llgk9h";
+// Credentials come from the environment, never from source.
+// Run with: node --env-file=apps/web/.env.local scripts/igdb-audit.mjs
+const CLIENT_ID = process.env.IGDB_CLIENT_ID;
+const CLIENT_SECRET = process.env.IGDB_CLIENT_SECRET;
+
+if (!CLIENT_ID || !CLIENT_SECRET) {
+  console.error("Missing IGDB_CLIENT_ID or IGDB_CLIENT_SECRET. See apps/web/.env.example.");
+  process.exit(1);
+}
 
 const GAMES = [
   { slug: "elden-ring",                              igdbId: 119133, title: "Elden Ring" },

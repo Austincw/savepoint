@@ -22,7 +22,7 @@ export default function ContactPage() {
             Get in touch
           </h1>
           <p className="mt-2 text-muted-foreground">
-            Have a question, bug report, or feedback? Send a message and I'll
+            Have a question, bug report, or feedback? Send a message and I&apos;ll
             get back to you.
           </p>
         </div>

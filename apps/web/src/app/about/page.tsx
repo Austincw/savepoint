@@ -79,19 +79,19 @@ export default function AboutPage() {
             </h2>
             <p>
               Savepoint is a social platform for gamers who want more than just a
-              backlog. Inspired by Letterboxd for film, it gives every game you've
+              backlog. Inspired by Letterboxd for film, it gives every game you&apos;ve
               played its own entry — a place to record your status, rate it, write a
               review, and look back on your gaming history years from now.
             </p>
             <p>
-              Whether you're tracking 10 games or 1,000, Savepoint keeps everything
+              Whether you&apos;re tracking 10 games or 1,000, Savepoint keeps everything
               organized across PlayStation, Xbox, Nintendo Switch, PC, and mobile — in
               one place, under your username.
             </p>
             <p>
-              The social layer lets you follow friends and see exactly what they're
-              playing, what they loved, and what they dropped. It's the gaming
-              conversation you've been having in group chats — just better organized
+              The social layer lets you follow friends and see exactly what they&apos;re
+              playing, what they loved, and what they dropped. It&apos;s the gaming
+              conversation you&apos;ve been having in group chats — just better organized
               and permanently saved.
             </p>
           </section>
