@@ -365,7 +365,7 @@ export async function updateGameRatingStats(gameId: string): Promise<void> {
 // Multi-source game search: IGDB first → local DB text fallback
 export async function searchGames(query: string, limit = 10) {
   // 1. Search IGDB (primary)
-  let igdbResults = await searchIgdbGames(query, limit);
+  const igdbResults = await searchIgdbGames(query, limit);
 
   // 2. Sync results into local DB (creates/updates game records)
   const synced = await syncIgdbSearchResults(igdbResults);

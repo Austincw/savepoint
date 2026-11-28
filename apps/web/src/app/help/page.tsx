@@ -220,7 +220,7 @@ export default function HelpPage() {
             <section className="rounded-lg border border-border bg-card p-6 space-y-2">
               <h2 className="text-base font-semibold">Still need help?</h2>
               <p className="text-sm text-muted-foreground">
-                Can't find what you're looking for? Send a message and I'll get
+                Can&apos;t find what you&apos;re looking for? Send a message and I&apos;ll get
                 back to you.
               </p>
               <Link

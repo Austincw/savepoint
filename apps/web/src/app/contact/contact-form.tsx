@@ -34,7 +34,7 @@ export function ContactForm() {
         <CheckCircleIcon className="size-10 text-primary mx-auto" />
         <h2 className="text-lg font-semibold">Message sent!</h2>
         <p className="text-sm text-muted-foreground">
-          Thanks for reaching out. I'll get back to you as soon as I can.
+          Thanks for reaching out. I&apos;ll get back to you as soon as I can.
         </p>
       </div>
     );
