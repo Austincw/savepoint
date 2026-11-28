@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { BookmarkPlusIcon, CheckIcon, Loader2Icon, PlusIcon } from "lucide-react";
@@ -79,10 +80,10 @@ export function AddToListButton({
   if (userLists.length === 0) {
     return (
       <Button variant="outline" size="sm" asChild>
-        <a href="/lists">
+        <Link href="/lists">
           <BookmarkPlusIcon className="size-4" />
           Add to list
-        </a>
+        </Link>
       </Button>
     );
   }
@@ -131,10 +132,10 @@ export function AddToListButton({
 
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <a href="/lists?new=1" className="flex items-center gap-2 text-primary">
+          <Link href="/lists?new=1" className="flex items-center gap-2 text-primary">
             <PlusIcon className="size-3.5" />
             Create new list
-          </a>
+          </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
