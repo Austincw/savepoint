@@ -1,5 +1,7 @@
 # Savepoint
 
+[![CI](https://github.com/Austincw/savepoint/actions/workflows/ci.yml/badge.svg)](https://github.com/Austincw/savepoint/actions/workflows/ci.yml)
+
 A social game-tracking platform: log what you play, rate and review games, build lists, follow friends, and sync achievements from Steam, Xbox and PlayStation. Think Letterboxd, for video games.
 
 **Live:** [savepoint-eight.vercel.app](https://savepoint-eight.vercel.app) · **Stack:** TypeScript, Next.js, PostgreSQL, Prisma, Redis, Expo (React Native)
@@ -50,6 +52,10 @@ packages/     Shared TypeScript types
 - **Encrypted third-party tokens.** PlayStation OAuth tokens are encrypted at rest with AES-256-GCM, versioned (`v1:`) for future key or algorithm changes, and migrated from plaintext by a one-off script.
 - **Input validation.** Zod schemas validate request bodies in the API route handlers.
 
+## Testing and CI
+
+Unit tests (Vitest) cover the security- and correctness-critical library code: cursor pagination, AES-256-GCM token encryption (including tamper and wrong-key cases), and mobile auth (JWT claims and expiry, hashed storage, single-use refresh-token rotation, replay rejection). GitHub Actions runs lint, typecheck and tests on every push and pull request.
+
 ## Running locally
 
 Requirements: Node 20+, pnpm 10, a PostgreSQL database (Supabase works), and an Upstash Redis instance.
@@ -63,8 +69,8 @@ pnpm dev                                       # web app on http://localhost:300
 pnpm dev:mobile                                # Expo dev server
 ```
 
-Other scripts: `pnpm build`, `pnpm typecheck`, `pnpm lint`.
+Other scripts: `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`.
 
 ## Status
 
-This is a personal project, built and deployed in early 2026. Next on the roadmap: automated tests and CI, more platform integrations, and public profile sharing cards.
+This is a personal project, built and deployed in early 2026. Next on the roadmap: API route integration tests, more platform integrations, and public profile sharing cards.
