@@ -15,7 +15,6 @@ import { redis } from "./redis";
 //      revalidatePath() for simplicity and predictability.
 //
 // 2. REDIS CACHE (for shared hot data across requests)
-//    - Trending games list (1 hour TTL)
 //    - Activity feed per user (5 minute TTL, invalidated on new activity)
 //    - IGDB token (handled in igdb.ts)
 //
@@ -33,43 +32,16 @@ export function invalidateGame(slug: string) {
 }
 
 export function invalidateUser(username: string) {
-  revalidatePath(`/${username}`);
-  revalidatePath(`/${username}/games`);
-  revalidatePath(`/${username}/reviews`);
-  revalidatePath(`/${username}/lists`);
+  // Profile routes live under /users/[username]
+  revalidatePath(`/users/${username}`);
+  revalidatePath(`/users/${username}/achievements`);
 }
 
-export function invalidateUserFeed(_userId: string) {
-  // Feed is Redis-cached; invalidation handled by invalidateFeedCache()
-  // No ISR path needed since feed is always user-specific (not CDN-cacheable)
-}
-
-// ---- Redis cache helpers ----
+// ---- Redis cache ----
 
 const REDIS_TTL = {
-  feed: 60 * 5,       // 5 minutes
-  trending: 60 * 60,  // 1 hour
-  search: 60 * 5,     // 5 minutes
-  userStats: 60 * 10, // 10 minutes
+  feed: 60 * 5, // 5 minutes
 } as const;
-
-// Generic Redis get-or-set with TTL
-export async function cachedRedis<T>(
-  key: string,
-  fetcher: () => Promise<T>,
-  ttl: number
-): Promise<T> {
-  const cached = await redis.get<T>(key);
-  if (cached !== null) return cached;
-
-  const fresh = await fetcher();
-  await redis.setex(key, ttl, JSON.stringify(fresh));
-  return fresh;
-}
-
-export async function invalidateRedisCache(key: string) {
-  await redis.del(key);
-}
 
 // ---- Feed cache ----
 
@@ -81,10 +53,6 @@ export async function getCachedFeed<T>(userId: string): Promise<T | null> {
 
 export async function setCachedFeed<T>(userId: string, data: T): Promise<void> {
   await redis.setex(FEED_CACHE_KEY(userId), REDIS_TTL.feed, JSON.stringify(data));
-}
-
-export async function invalidateFeedCache(userId: string): Promise<void> {
-  await redis.del(FEED_CACHE_KEY(userId));
 }
 
 // Invalidate feeds for multiple users (followers of someone who just posted).
@@ -100,16 +68,4 @@ export async function invalidateFollowerFeeds(followerIds: string[]): Promise<vo
     const keys = chunk.map(FEED_CACHE_KEY);
     await redis.del(...keys);
   }
-}
-
-// ---- Trending cache ----
-
-const TRENDING_CACHE_KEY = "trending:games";
-
-export async function getCachedTrending<T>(): Promise<T | null> {
-  return redis.get<T>(TRENDING_CACHE_KEY);
-}
-
-export async function setCachedTrending<T>(data: T): Promise<void> {
-  await redis.setex(TRENDING_CACHE_KEY, REDIS_TTL.trending, JSON.stringify(data));
 }

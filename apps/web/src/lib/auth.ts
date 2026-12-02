@@ -99,7 +99,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async createUser({ user }) {
       // New OAuth users need a username — handled by the /onboarding/username redirect
       // The pages.newUser above handles this redirect automatically
-      console.log(`New user created: ${user.email}`);
+      console.info(`[auth] New user created: ${user.id}`);
     },
   },
 });

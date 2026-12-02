@@ -181,7 +181,7 @@ export async function syncPsnTrophies(
     return;
   }
 
-  const { getPsnTitleTrophies, getPsnUserTrophies, PSN_TROPHY_POINTS, refreshPsnTokens } = await import("@/lib/psn");
+  const { getPsnUserTrophies, refreshPsnTokens } = await import("@/lib/psn");
 
   // Decrypt stored tokens before use
   let accessToken = decryptToken(account.accessToken);
@@ -282,54 +282,6 @@ export async function syncPsnTrophies(
   });
 }
 
-// Sync PSN trophy definitions for a specific game (call when adding a game)
-export async function syncPsnTrophyDefinitions(opts: {
-  gameId: string;
-  psnTitleId: string;   // e.g. "PPSA01560_00" for PS5, "NPWR12345_00" for PS4
-  accessToken: string;
-}): Promise<void> {
-  const { gameId, psnTitleId, accessToken } = opts;
-  const { getPsnTitleTrophies, PSN_TROPHY_POINTS } = await import("@/lib/psn");
-
-  const npServiceName = psnTitleId.startsWith("PPSA") ? "trophy2" : "trophy";
-  const trophies = await getPsnTitleTrophies(accessToken, psnTitleId, npServiceName);
-  if (!trophies) return;
-
-  for (const trophy of trophies) {
-    const externalId = `${psnTitleId}:${trophy.trophyId}`;
-    // TitleThinTrophy doesn't include rarity — set null; will be filled on first earned sync
-    const rarityPct = NaN;
-
-    await prisma.achievement.upsert({
-      where: {
-        gameId_platform_externalId: {
-          gameId,
-          platform: "PSN",
-          externalId,
-        },
-      },
-      create: {
-        gameId,
-        platform: "PSN",
-        externalId,
-        title: trophy.trophyName ?? `Trophy ${trophy.trophyId}`,
-        description: trophy.trophyDetail ?? null,
-        iconUrl: trophy.trophyIconUrl ?? null,
-        isRare: rarityPct < 10,
-        rarityPct: isNaN(rarityPct) ? null : rarityPct,
-        points: PSN_TROPHY_POINTS[trophy.trophyType] ?? 1,
-      },
-      update: {
-        title: trophy.trophyName ?? `Trophy ${trophy.trophyId}`,
-        description: trophy.trophyDetail ?? null,
-        iconUrl: trophy.trophyIconUrl ?? null,
-        isRare: rarityPct < 10,
-        rarityPct: isNaN(rarityPct) ? null : rarityPct,
-      },
-    });
-  }
-}
-
 // ---- Xbox ----
 
 export async function syncXboxAchievements(
@@ -347,8 +299,7 @@ export async function syncXboxAchievements(
     return;
   }
 
-  const { getXboxTitleAchievements, getXboxPlayerTitles, isXboxAchievementRare } =
-    await import("@/lib/xbox");
+  const { getXboxPlayerTitles } = await import("@/lib/xbox");
 
   const xuid = account.externalId;
 

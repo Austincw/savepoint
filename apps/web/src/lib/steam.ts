@@ -5,36 +5,6 @@
 // ============================================================
 
 const STEAM_API_BASE = "https://api.steampowered.com";
-const STEAM_CDN_BASE = "https://store.steampowered.com/api";
-
-// ============================================================
-// Types
-// ============================================================
-
-export interface SteamApp {
-  appid: number;
-  name: string;
-}
-
-export interface SteamGameDetails {
-  success: boolean;
-  data?: {
-    steam_appid: number;
-    name: string;
-    short_description: string;
-    detailed_description: string;
-    header_image: string;         // Full URL
-    capsule_image: string;
-    release_date: { coming_soon: boolean; date: string };
-    developers: string[];
-    publishers: string[];
-    genres: Array<{ id: string; description: string }>;
-    categories: Array<{ id: number; description: string }>;
-    platforms: { windows: boolean; mac: boolean; linux: boolean };
-    achievements?: { total: number };
-    metacritic?: { score: number; url: string };
-  };
-}
 
 export interface SteamAchievementSchema {
   gameName: string;
@@ -75,15 +45,6 @@ export interface SteamPlayerSummary {
   loccountrycode?: string;
 }
 
-export interface SteamOwnedGame {
-  appid: number;
-  name: string;
-  playtime_forever: number;       // Minutes total
-  playtime_2weeks?: number;       // Minutes in last 2 weeks
-  img_icon_url: string;
-  rtime_last_played: number;      // Unix timestamp
-}
-
 // ============================================================
 // API Functions
 // ============================================================
@@ -96,46 +57,6 @@ function steamApiUrl(endpoint: string, params: Record<string, string>): string {
     url.searchParams.set(k, v);
   }
   return url.toString();
-}
-
-// Get full game details from Steam Store API (doesn't require API key)
-export async function getSteamGameDetails(
-  appId: number
-): Promise<SteamGameDetails["data"] | null> {
-  try {
-    const res = await fetch(
-      `${STEAM_CDN_BASE}/appdetails?appids=${appId}&l=en`,
-      { next: { revalidate: 3600 } }
-    );
-    if (!res.ok) return null;
-
-    const data = await res.json();
-    const game = data[appId.toString()] as SteamGameDetails;
-    return game.success ? game.data ?? null : null;
-  } catch {
-    return null;
-  }
-}
-
-// Search Steam for a game by name (uses full app list + client-side filter)
-// For production, consider building a local search index from GetAppList
-export async function searchSteamGames(query: string, limit = 10): Promise<SteamApp[]> {
-  try {
-    const res = await fetch(
-      `${STEAM_API_BASE}/ISteamApps/GetAppList/v2/`,
-      { next: { revalidate: 60 * 60 * 24 } } // Cache 24 hours — list is large
-    );
-    if (!res.ok) return [];
-
-    const data: { applist: { apps: SteamApp[] } } = await res.json();
-    const normalizedQuery = query.toLowerCase();
-
-    return data.applist.apps
-      .filter((app) => app.name.toLowerCase().includes(normalizedQuery))
-      .slice(0, limit);
-  } catch {
-    return [];
-  }
 }
 
 // Get achievement schema (definitions) for a Steam game
@@ -209,30 +130,6 @@ export async function getSteamPlayerSummary(
     return data.response.players[0] ?? null;
   } catch {
     return null;
-  }
-}
-
-// Get all games owned by a Steam user
-export async function getSteamOwnedGames(
-  steamId: string
-): Promise<SteamOwnedGame[]> {
-  try {
-    const url = steamApiUrl("IPlayerService/GetOwnedGames/v1", {
-      steamid: steamId,
-      include_appinfo: "1",
-      include_played_free_games: "1",
-    });
-
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return [];
-
-    const data: {
-      response: { game_count: number; games: SteamOwnedGame[] };
-    } = await res.json();
-
-    return data.response.games ?? [];
-  } catch {
-    return [];
   }
 }
 

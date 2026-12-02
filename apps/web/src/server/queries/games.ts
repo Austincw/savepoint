@@ -19,28 +19,6 @@ const gameCardInclude = {
   platforms: { include: { platform: true } },
 } as const;
 
-// Include shape for a full game detail page
-const gameDetailInclude = {
-  genres: { include: { genre: true } },
-  platforms: { include: { platform: true } },
-  themes: { include: { theme: true } },
-  gameModes: { include: { gameMode: true } },
-  developers: { include: { company: true } },
-  publishers: { include: { company: true } },
-  franchises: { include: { franchise: true } },
-  collections: { include: { collection: true } },
-} as const;
-
-// Cached: get game by slug — deduplicated within a single render tree
-// This means if multiple Server Components on the same page call this,
-// it only hits the DB once
-export const getGameBySlug = cache(async (slug: string) => {
-  return prisma.game.findUnique({
-    where: { slug },
-    include: gameDetailInclude,
-  });
-});
-
 // Get a game's community stats (review count, log count, avg rating)
 export const getGameStats = cache(async (gameId: string) => {
   const [logCount, reviewCount] = await Promise.all([
@@ -155,25 +133,4 @@ export async function getRecentlyLoggedGames(limit = 20) {
   });
 
   return recentLogs.map((l: { game: NonNullable<(typeof recentLogs)[number]["game"]> }) => l.game);
-}
-
-// Search games in local DB (fallback when IGDB is unavailable)
-export async function searchGamesLocal(query: string, limit = 10) {
-  if (!query || query.trim().length < 2) return [];
-  return prisma.game.findMany({
-    where: {
-      title: { contains: query, mode: "insensitive" },
-    },
-    orderBy: [{ ratingCount: "desc" }, { igdbRating: "desc" }],
-    take: limit,
-    include: gameCardInclude,
-  });
-}
-
-// Get multiple games by IDs (used after IGDB sync to return full records)
-export async function getGamesByIds(ids: string[]) {
-  return prisma.game.findMany({
-    where: { id: { in: ids } },
-    include: gameCardInclude,
-  });
 }

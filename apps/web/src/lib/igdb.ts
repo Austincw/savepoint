@@ -253,18 +253,6 @@ export async function getIgdbGameBySlug(slug: string): Promise<IgdbGame | null> 
   return results[0] ?? null;
 }
 
-// Get a single game by IGDB numeric ID
-export async function getIgdbGameById(id: number): Promise<IgdbGame | null> {
-  if (!Number.isInteger(id) || id <= 0) return null;
-  const results = await igdbQuery<IgdbGame>(
-    "games",
-    `${GAME_DETAIL_FIELDS}
-     where id = ${id};
-     limit 1;`
-  );
-  return results[0] ?? null;
-}
-
 // Get trending/popular games (based on hypes + recent release)
 export async function getTrendingIgdbGames(limit = 20): Promise<IgdbGame[]> {
   const thirtyDaysAgo = Math.floor(Date.now() / 1000) - 30 * 24 * 60 * 60;
@@ -334,14 +322,4 @@ export async function getIgdbGamesByFilter(opts: {
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((r) => r.g);
-}
-
-// Get achievement definitions for a game (used when syncing Steam achievements)
-export async function getIgdbExternalGame(igdbId: number) {
-  return igdbQuery<{ uid: string; category: number; game: number }>(
-    "external_games",
-    `fields uid, category, game;
-     where game = ${igdbId} & category = 1;
-     limit 1;`
-  );
 }

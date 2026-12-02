@@ -20,8 +20,6 @@ import {
   exchangeCodeForAccessToken,
   exchangeRefreshTokenForAuthTokens,
   getUserTrophiesEarnedForTitle,
-  getTitleTrophies,
-  getUserTrophyProfileSummary,
   getProfileFromAccountId,
 } from "psn-api";
 import type {
@@ -39,15 +37,6 @@ export interface PsnAuthTokens {
   expiresIn: number; // seconds
 }
 
-export interface PsnTrophyDefinition {
-  trophyId: number;
-  trophyName: string | null;
-  trophyDetail: string | null;
-  trophyIconUrl: string | null;
-  trophyType: "bronze" | "silver" | "gold" | "platinum";
-  trophyHidden: boolean;
-}
-
 export interface PsnEarnedTrophy {
   trophyId: number;
   earned: boolean;
@@ -61,14 +50,6 @@ export interface PsnProfile {
   onlineId: string; // PSN username — used as externalId
   avatarUrl: string | null;
 }
-
-// Trophy type → points (approximate PSN trophy values used for sorting)
-export const PSN_TROPHY_POINTS: Record<string, number> = {
-  bronze: 1,
-  silver: 2,
-  gold: 3,
-  platinum: 4,
-};
 
 // ============================================================
 // Auth Functions
@@ -133,40 +114,6 @@ export async function getMyPsnProfile(
   }
 }
 
-// ============================================================
-// Trophy Functions
-// ============================================================
-
-// Get trophy definitions (name, desc, icon, type) for a PSN game title.
-// npCommunicationId: e.g. "PPSA01560_00" (PS5) or "NPWR12345_00" (PS3/PS4)
-// npServiceName: "trophy" for PS3/PS4/Vita, "trophy2" for PS5
-export async function getPsnTitleTrophies(
-  accessToken: string,
-  npCommunicationId: string,
-  npServiceName: "trophy" | "trophy2" = "trophy2"
-): Promise<PsnTrophyDefinition[] | null> {
-  try {
-    const result = await getTitleTrophies(
-      { accessToken },
-      npCommunicationId,
-      "all",
-      { npServiceName }
-    );
-
-    return (result.trophies ?? []).map((t) => ({
-      trophyId: t.trophyId,
-      trophyName: t.trophyName ?? null,
-      trophyDetail: t.trophyDetail ?? null,
-      trophyIconUrl: t.trophyIconUrl ?? null,
-      trophyType: (t.trophyType as PsnTrophyDefinition["trophyType"]) ?? "bronze",
-      trophyHidden: t.trophyHidden ?? false,
-    }));
-  } catch (err) {
-    console.error("[PSN] Failed to get title trophies:", err);
-    return null;
-  }
-}
-
 // Get the authenticated user's earned trophies for a specific game title.
 // accountId: pass "me" for the authenticated user, or a numeric account ID for other users.
 export async function getPsnUserTrophies(
@@ -194,19 +141,6 @@ export async function getPsnUserTrophies(
     }));
   } catch (err) {
     console.error("[PSN] Failed to get user trophies:", err);
-    return null;
-  }
-}
-
-// Get user's overall trophy summary
-export async function getPsnTrophySummary(
-  accessToken: string,
-  accountId: string
-) {
-  try {
-    return await getUserTrophyProfileSummary({ accessToken }, accountId);
-  } catch (err) {
-    console.error("[PSN] Failed to get trophy summary:", err);
     return null;
   }
 }

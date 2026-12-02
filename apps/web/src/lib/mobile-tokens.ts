@@ -100,8 +100,3 @@ export async function rotateRefreshToken(
 
   return { ...tokens, user: payload };
 }
-
-// Revokes all refresh tokens for a user (logout)
-export async function revokeAllRefreshTokens(userId: string): Promise<void> {
-  await prisma.mobileRefreshToken.deleteMany({ where: { userId } });
-}

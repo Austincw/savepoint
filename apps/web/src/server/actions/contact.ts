@@ -13,7 +13,6 @@ function stripTags(s: string): string {
 
 /** Remove non-printable / control characters (keep normal whitespace). */
 function stripControlChars(s: string): string {
-  // eslint-disable-next-line no-control-regex
   return s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "");
 }
 

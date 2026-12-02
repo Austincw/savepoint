@@ -216,13 +216,3 @@ export async function isUsernameAvailable(username: string): Promise<boolean> {
   });
   return !existing;
 }
-
-// Get IDs of all users a given user follows (for feed generation)
-export async function getFollowingIds(userId: string): Promise<string[]> {
-  const follows = await prisma.follow.findMany({
-    where: { followerId: userId },
-    select: { followingId: true },
-    take: 1000, // Cap to prevent unbounded IN clauses in feed queries
-  });
-  return follows.map((f: { followingId: string }) => f.followingId);
-}

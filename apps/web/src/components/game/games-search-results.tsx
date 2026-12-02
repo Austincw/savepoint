@@ -76,32 +76,31 @@ interface Props {
 }
 
 export function GamesSearchResults({ query }: Props) {
-  const [games, setGames] = useState<SearchGame[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  // Results are tagged with the query they belong to, so loading state is
+  // derived rather than reset inside the effect.
+  const [result, setResult] = useState<{ query: string; games: SearchGame[] } | null>(null);
+
+  const isSearchable = query.length >= 2;
+  const isLoading = isSearchable && result?.query !== query;
+  const games = isSearchable && result?.query === query ? result.games : [];
 
   useEffect(() => {
-    if (!query || query.length < 2) return;
+    if (!isSearchable) return;
 
     let cancelled = false;
-    setIsLoading(true);
-    setGames([]);
-
     fetch(`/api/search?q=${encodeURIComponent(query)}`)
-      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`Search failed: ${res.status}`))))
       .then((data: { games?: SearchGame[] }) => {
-        if (!cancelled) setGames(data.games ?? []);
+        if (!cancelled) setResult({ query, games: data.games ?? [] });
       })
       .catch(() => {
-        if (!cancelled) setGames([]);
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) setResult({ query, games: [] });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [query]);
+  }, [query, isSearchable]);
 
   return (
     <section>

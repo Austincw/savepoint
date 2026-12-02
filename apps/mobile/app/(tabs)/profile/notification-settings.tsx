@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { useState, useEffect } from "react";
 import * as Notifications from "expo-notifications";
-import { useAuthStore } from "@/store/auth-store";
 import { apiClient } from "@/api/client";
 
 interface NotificationSetting {
@@ -42,7 +41,6 @@ const SETTINGS: NotificationSetting[] = [
 ];
 
 export default function NotificationSettingsScreen() {
-  const { user } = useAuthStore();
   const [permissionStatus, setPermissionStatus] = useState<string | null>(null);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [checkingPermission, setCheckingPermission] = useState(true);

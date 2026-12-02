@@ -4,9 +4,8 @@ import { useState, useCallback, useRef } from "react";
 import { XIcon } from "lucide-react";
 
 const STAR_COUNT = 5;
-const RATINGS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] as const;
 
-type RatingValue = (typeof RATINGS)[number];
+type RatingValue = 0.5 | 1 | 1.5 | 2 | 2.5 | 3 | 3.5 | 4 | 4.5 | 5;
 
 export interface StarRatingInputProps {
   value: number | null;

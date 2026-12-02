@@ -79,8 +79,3 @@ export function decryptToken(stored: string): string {
 
   return decipher.update(ciphertext).toString("utf8") + decipher.final("utf8");
 }
-
-/** Returns true if the stored value is already in our encrypted format. */
-export function isEncryptedToken(stored: string): boolean {
-  return stored.startsWith(PREFIX);
-}

@@ -26,7 +26,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   const cursor = searchParams.get("cursor") ?? undefined;
   const limit = Math.min(parseInt(searchParams.get("limit") ?? "30", 10), 50);
 
-  const { data, hasMore, nextCursor } = await getUserAchievementsPage(
+  const { data, nextCursor } = await getUserAchievementsPage(
     profile.id,
     { platform: platform ?? undefined, cursor, limit }
   );

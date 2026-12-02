@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getIgdbGameBySlug, getIgdbGameById, searchIgdbGames } from "@/lib/igdb";
+import { getIgdbGameBySlug, searchIgdbGames } from "@/lib/igdb";
 import type { IgdbGame } from "@/lib/igdb";
 import type { Game, Prisma } from "@/lib/db";
 import { normalizeIgdbGame, extractIgdbRelations } from "./normalize";
@@ -42,22 +42,6 @@ export async function getOrSyncGame(slug: string): Promise<Game | null> {
   }
 
   // 3. Upsert into local DB
-  return upsertIgdbGame(igdbGame);
-}
-
-// Get a game by IGDB numeric ID — useful when IGDB search returns IDs
-export async function getOrSyncGameById(igdbId: number): Promise<Game | null> {
-  const cached = await prisma.game.findUnique({
-    where: { igdbId },
-  });
-
-  if (cached && !isStale(cached.igdbFetchedAt)) {
-    return cached;
-  }
-
-  const igdbGame = await getIgdbGameById(igdbId);
-  if (!igdbGame) return cached ?? null;
-
   return upsertIgdbGame(igdbGame);
 }
 

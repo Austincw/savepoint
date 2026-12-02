@@ -4,3 +4,6 @@ node_modules/
 # Leftover build artifacts from pre-migration (now live in apps/web/)
 .next/
 .vercel
+
+# TypeScript incremental build info
+*.tsbuildinfo

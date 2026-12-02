@@ -3,10 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
 import { auth } from "@/lib/auth";
-import {
-  getUserNotifications,
-  markAllNotificationsRead,
-} from "@/server/actions/notifications";
+import { getUserNotifications } from "@/server/actions/notifications";
 import { BellIcon, BellOffIcon } from "lucide-react";
 import { MarkAllReadButton } from "./mark-all-read-button";
 
