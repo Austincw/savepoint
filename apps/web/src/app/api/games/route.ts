@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { withRateLimit } from "@/lib/ratelimit";
 import { getTrendingIgdbGames, getAnticipatedIgdbGames, type IgdbGame } from "@/lib/igdb";
 import { igdbCoverUrl } from "@/lib/igdb-image";
+import { parsePageSize } from "@/lib/pagination";
 
 function toGameSummary(g: IgdbGame) {
   const coverUrl = igdbCoverUrl(g.cover?.image_id);
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = req.nextUrl;
   const type = searchParams.get("type") === "anticipated" ? "anticipated" : "trending";
-  const limit = Math.min(parseInt(searchParams.get("limit") ?? "20", 10), 40);
+  const limit = Math.min(parsePageSize(searchParams.get("limit"), 20), 40);
 
   const raw = type === "trending"
     ? await getTrendingIgdbGames(limit)

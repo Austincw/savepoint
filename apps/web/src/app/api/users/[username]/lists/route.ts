@@ -3,6 +3,7 @@ import { withRateLimit } from "@/lib/ratelimit";
 import { getUserByUsername } from "@/server/queries/users";
 import { getUserLists } from "@/server/queries/lists";
 import { getSessionUser } from "@/lib/session";
+import { parsePageSize } from "@/lib/pagination";
 
 export const runtime = "nodejs";
 
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   const viewer = await getSessionUser(req);
   const isOwn = viewer?.id === profile.id;
 
-  const limit = Math.min(parseInt(req.nextUrl.searchParams.get("limit") ?? "20", 10), 50);
+  const limit = parsePageSize(req.nextUrl.searchParams.get("limit"), 20);
 
   const lists = await getUserLists(profile.id, { includePrivate: isOwn, limit });
   return NextResponse.json(lists);

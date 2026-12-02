@@ -7,6 +7,7 @@ import { recordActivity } from "@/server/queries/feed";
 import { invalidateUser } from "@/lib/cache";
 import { z } from "zod";
 import type { ListType } from "@/lib/db";
+import { parsePageSize } from "@/lib/pagination";
 
 export const runtime = "nodejs";
 
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
   const sort = searchParams.get("sort") === "popular" ? "popular" : "recent";
   const mine = searchParams.get("mine") === "true";
-  const limit = Math.min(parseInt(searchParams.get("limit") ?? "20", 10), 50);
+  const limit = parsePageSize(searchParams.get("limit"), 20);
 
   const cursor = searchParams.get("cursor");
   const cursorDate = cursor ? new Date(cursor) : null;

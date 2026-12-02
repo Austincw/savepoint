@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
 import { prisma } from "@/lib/prisma";
+import { parsePageSize } from "@/lib/pagination";
 
 export const runtime = "nodejs";
 
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = req.nextUrl;
   const cursor = searchParams.get("cursor");
-  const limit = Math.min(parseInt(searchParams.get("limit") ?? "20", 10), 50);
+  const limit = parsePageSize(searchParams.get("limit"), 20);
 
   const notifications = await prisma.notification.findMany({
     where: {

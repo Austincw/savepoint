@@ -4,6 +4,7 @@ import { getUserByUsername } from "@/server/queries/users";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/session";
 import type { CompletionStatus } from "@/lib/db";
+import { parsePageSize } from "@/lib/pagination";
 
 const VALID_STATUSES = ["PLAYING", "BEATEN", "COMPLETED", "DROPPED", "WANT_TO_PLAY", "BACKLOG", "SHELVED"];
 
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   const { searchParams } = req.nextUrl;
   const status = searchParams.get("status");
   const cursor = searchParams.get("cursor");
-  const limit = Math.min(parseInt(searchParams.get("limit") ?? "20", 10), 50);
+  const limit = parsePageSize(searchParams.get("limit"), 20);
 
   const safeStatus = status && VALID_STATUSES.includes(status) ? (status as CompletionStatus) : undefined;
 
