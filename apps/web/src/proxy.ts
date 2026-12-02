@@ -31,7 +31,8 @@ const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
   const { nextUrl, auth: session } = req;
-  const isLoggedIn = !!session;
+  const user = session?.user;
+  const isLoggedIn = !!user;
   const pathname = nextUrl.pathname;
 
   // 1. Authenticated users visiting login/register → send to feed
@@ -50,7 +51,7 @@ export default auth((req) => {
   // 3. Authenticated users without a username → onboarding
   if (
     isLoggedIn &&
-    !session.user.username &&
+    !user?.username &&
     !pathname.startsWith("/onboarding") &&
     !pathname.startsWith("/api") &&
     !pathname.startsWith("/_next")

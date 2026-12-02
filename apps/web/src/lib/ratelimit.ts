@@ -1,6 +1,7 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { redis } from "./redis";
 import { NextRequest, NextResponse } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 
 // ============================================================
 // Rate Limiting — Upstash Ratelimit (sliding window algorithm)
@@ -69,19 +70,26 @@ interface RateLimitResult {
   reset: number;
 }
 
-// Check rate limit and return result without throwing
-// Use this for non-critical paths or when you want to handle the limit yourself
+// Check rate limit and return result without throwing.
+// Fails open: if Redis is unreachable the request is allowed, so a cache
+// outage degrades protection instead of taking down every API route.
 export async function checkRateLimit(
   identifier: string,
   limiterKey: LimiterKey = "api"
 ): Promise<RateLimitResult> {
-  const result = await limiters[limiterKey].limit(identifier);
-  return {
-    success: result.success,
-    limit: result.limit,
-    remaining: result.remaining,
-    reset: result.reset,
-  };
+  try {
+    const result = await limiters[limiterKey].limit(identifier);
+    return {
+      success: result.success,
+      limit: result.limit,
+      remaining: result.remaining,
+      reset: result.reset,
+    };
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error(`[ratelimit] ${limiterKey} check failed; allowing request:`, err);
+    return { success: true, limit: 0, remaining: 0, reset: 0 };
+  }
 }
 
 // ---- Route Handler middleware helper ----

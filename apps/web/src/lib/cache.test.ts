@@ -8,7 +8,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("./redis", () => ({ redis: mocks.redis }));
 
-import { invalidateFollowerFeeds, invalidateGame, invalidateUser } from "./cache";
+import {
+  getCachedFeed,
+  invalidateFollowerFeeds,
+  invalidateGame,
+  invalidateUser,
+  setCachedFeed,
+} from "./cache";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -42,5 +48,19 @@ describe("invalidateFollowerFeeds", () => {
     const sizes = mocks.redis.del.mock.calls.map((args) => args.length);
     expect(sizes).toEqual([100, 100, 50]);
     expect(mocks.redis.del.mock.calls[0][0]).toBe("feed:user:u0");
+  });
+});
+
+describe("feed cache when Redis is down", () => {
+  it("reads return null and writes/invalidations do not throw", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const down = new TypeError("fetch failed");
+    mocks.redis.get.mockRejectedValueOnce(down);
+    mocks.redis.setex.mockRejectedValueOnce(down);
+    mocks.redis.del.mockRejectedValueOnce(down);
+
+    await expect(getCachedFeed("u1")).resolves.toBeNull();
+    await expect(setCachedFeed("u1", [])).resolves.toBeUndefined();
+    await expect(invalidateFollowerFeeds(["u1"])).resolves.toBeUndefined();
   });
 });

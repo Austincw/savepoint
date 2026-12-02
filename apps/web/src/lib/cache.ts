@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { redis } from "./redis";
+import { unstable_rethrow } from "next/navigation";
 
 // ============================================================
 // Cache Strategy
@@ -47,12 +48,26 @@ const REDIS_TTL = {
 
 const FEED_CACHE_KEY = (userId: string) => `feed:user:${userId}`;
 
+// Cache operations are best-effort: a Redis outage falls back to the database
+// rather than failing the request.
+
 export async function getCachedFeed<T>(userId: string): Promise<T | null> {
-  return redis.get<T>(FEED_CACHE_KEY(userId));
+  try {
+    return await redis.get<T>(FEED_CACHE_KEY(userId));
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error("[cache] feed read failed:", err);
+    return null;
+  }
 }
 
 export async function setCachedFeed<T>(userId: string, data: T): Promise<void> {
-  await redis.setex(FEED_CACHE_KEY(userId), REDIS_TTL.feed, JSON.stringify(data));
+  try {
+    await redis.setex(FEED_CACHE_KEY(userId), REDIS_TTL.feed, JSON.stringify(data));
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error("[cache] feed write failed:", err);
+  }
 }
 
 // Invalidate feeds for multiple users (followers of someone who just posted).
@@ -66,6 +81,12 @@ export async function invalidateFollowerFeeds(followerIds: string[]): Promise<vo
   for (let i = 0; i < followerIds.length; i += CHUNK_SIZE) {
     const chunk = followerIds.slice(i, i + CHUNK_SIZE);
     const keys = chunk.map(FEED_CACHE_KEY);
-    await redis.del(...keys);
+    try {
+      await redis.del(...keys);
+    } catch (err) {
+      unstable_rethrow(err);
+      // Stale feeds expire via TTL anyway
+      console.error("[cache] feed invalidation failed:", err);
+    }
   }
 }

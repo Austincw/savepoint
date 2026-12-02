@@ -1,4 +1,5 @@
 import { redis, CACHE_KEYS, CACHE_TTL } from "./redis";
+import { unstable_rethrow } from "next/navigation";
 
 // ============================================================
 // IGDB API Client
@@ -35,16 +36,34 @@ async function fetchIgdbToken(): Promise<string> {
 
   const data: TwitchTokenResponse = await res.json();
 
-  // Cache with 1-hour early expiry buffer to avoid edge case token invalidation
-  const ttl = Math.max(data.expires_in - 3600, CACHE_TTL.igdbToken);
-  await redis.setex(CACHE_KEYS.igdbToken, ttl, data.access_token);
+  // Expire the cache at least an hour before the token does (capped at the
+  // configured TTL) so we refresh early rather than serve an expired token.
+  const ttl = Math.max(60, Math.min(data.expires_in - 3600, CACHE_TTL.igdbToken));
+  memoryToken = { value: data.access_token, expiresAt: Date.now() + ttl * 1000 };
+  await redis
+    .setex(CACHE_KEYS.igdbToken, ttl, data.access_token)
+    .catch((err) => {
+      unstable_rethrow(err); // let Next.js dynamic-rendering signals propagate
+      console.error("[igdb] token cache write failed:", err);
+    });
 
   return data.access_token;
 }
 
+// Per-instance fallback so a Redis outage doesn't request a new Twitch token
+// on every call.
+let memoryToken: { value: string; expiresAt: number } | null = null;
+
 // Get cached IGDB token, refreshing if expired
 async function getIgdbToken(): Promise<string> {
-  const cached = await redis.get<string>(CACHE_KEYS.igdbToken);
+  if (memoryToken && memoryToken.expiresAt > Date.now()) return memoryToken.value;
+  const cached = await redis
+    .get<string>(CACHE_KEYS.igdbToken)
+    .catch((err) => {
+      unstable_rethrow(err); // let Next.js dynamic-rendering signals propagate
+      console.error("[igdb] token cache read failed:", err);
+      return null;
+    });
   if (cached) return cached;
   return fetchIgdbToken();
 }
@@ -76,7 +95,8 @@ export async function igdbQuery<T>(
 
   if (res.status === 401) {
     // Token expired mid-request (unlikely but handle it) — force refresh and retry once
-    await redis.del(CACHE_KEYS.igdbToken);
+    memoryToken = null;
+    await redis.del(CACHE_KEYS.igdbToken).catch((err) => unstable_rethrow(err));
     const freshToken = await fetchIgdbToken();
 
     const retryRes = await fetch(`${IGDB_BASE}/${endpoint}`, {
