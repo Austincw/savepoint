@@ -1,12 +1,17 @@
+import { after } from "next/server";
+
 // ============================================================
 // Job Queue Abstraction
 //
-// Current implementation: In-process execution (fire-and-forget)
-// for simple jobs, Vercel Cron for scheduled jobs.
+// Current implementation: in-process execution scheduled with Next.js
+// `after()`, which runs once the response has been sent and (on Vercel)
+// keeps the function alive via waitUntil until the job finishes.
+// enqueueJob() must therefore be called from a request scope: a route
+// handler, server action or server component.
 //
 // The interface is designed for a drop-in swap to a real queue
 // (BullMQ + Redis, Inngest, Trigger.dev) when needed without
-// changing any caller code. Just replace the `executeJob` function
+// changing any caller code. Just replace `enqueueJob`
 // and the job handlers remain the same.
 //
 // Scalability trigger: When achievement syncs or feed updates
@@ -51,13 +56,12 @@ export interface SendNotificationPayload {
 
 // ---- Queue interface ----
 
-// Enqueue a job to run asynchronously.
-// Currently: fire-and-forget setImmediate (keeps response fast)
+// Enqueue a job to run after the current response is sent.
+// A bare setImmediate is not used: serverless functions may be frozen as
+// soon as the response returns, silently dropping the job.
 // Future: push to BullMQ/Inngest queue and return job ID
 export async function enqueueJob<T>(job: Job<T>): Promise<void> {
-  // Fire-and-forget: run after response is sent
-  // Using setImmediate ensures the HTTP response completes first
-  setImmediate(async () => {
+  after(async () => {
     try {
       await processJob(job);
     } catch (err) {
@@ -71,8 +75,6 @@ export async function enqueueJob<T>(job: Job<T>): Promise<void> {
 // Keeping the processing logic here means migrating to a queue is
 // just a matter of registering processJob as the queue worker
 async function processJob<T>(job: Job<T>): Promise<void> {
-  console.log(`[Job] Processing: ${job.type}`, job.payload);
-
   switch (job.type) {
     case "sync-steam-achievements": {
       const { syncSteamAchievements } = await import("../actions/sync-achievements");

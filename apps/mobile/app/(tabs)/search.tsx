@@ -8,41 +8,27 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useState, useCallback, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { searchGames } from "@/api/games";
 import type { GameSummary } from "@/types/api";
 
-function useDebounce<T>(value: T, delay: number): T {
+function useDebouncedValue<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const update = useCallback(
-    (v: T) => {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setDebounced(v), delay);
-    },
-    [delay]
-  );
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (update as any).current = debounced;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs]);
 
   return debounced;
 }
 
 export default function SearchScreen() {
   const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  function handleChangeText(text: string) {
-    setQuery(text);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setDebouncedQuery(text.trim());
-    }, 300);
-  }
+  const debouncedQuery = useDebouncedValue(query.trim(), 300);
 
   const { data, isLoading } = useQuery({
     queryKey: ["search", debouncedQuery],
@@ -62,7 +48,6 @@ export default function SearchScreen() {
           source={{ uri: item.coverUrl ?? undefined }}
           style={styles.cover}
           contentFit="cover"
-          
         />
         <View style={styles.resultMeta}>
           <Text style={styles.resultTitle}>{item.title}</Text>
@@ -85,7 +70,7 @@ export default function SearchScreen() {
           placeholder="Search games…"
           placeholderTextColor="#666"
           value={query}
-          onChangeText={handleChangeText}
+          onChangeText={setQuery}
           autoCapitalize="none"
           clearButtonMode="while-editing"
         />

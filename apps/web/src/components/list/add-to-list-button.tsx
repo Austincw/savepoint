@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useEffect } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -43,19 +43,27 @@ export function AddToListButton({
     new Set(initialListIdsWithGame)
   );
 
-  // Keep in sync if parent re-renders with new data
-  useEffect(() => {
+  // Re-sync when the server sends fresh data (e.g. after router.refresh()).
+  // Adjusting state during render avoids an extra effect-driven re-render.
+  const [syncedFrom, setSyncedFrom] = useState(initialListIdsWithGame);
+  if (syncedFrom !== initialListIdsWithGame) {
+    setSyncedFrom(initialListIdsWithGame);
     setListIdsWithGame(new Set(initialListIdsWithGame));
-  }, [initialListIdsWithGame]);
+  }
+
+  const setMembership = (listId: string, included: boolean) => {
+    setListIdsWithGame((prev) => {
+      const next = new Set(prev);
+      if (included) next.add(listId);
+      else next.delete(listId);
+      return next;
+    });
+  };
 
   const handleToggle = (listId: string, listTitle: string) => {
     const isInList = listIdsWithGame.has(listId);
 
-    // Optimistic update
-    const next = new Set(listIdsWithGame);
-    if (isInList) next.delete(listId);
-    else next.add(listId);
-    setListIdsWithGame(next);
+    setMembership(listId, !isInList); // optimistic
 
     startTransition(async () => {
       const result = isInList
@@ -63,8 +71,7 @@ export function AddToListButton({
         : await addGameToList(listId, gameId);
 
       if (!result.success) {
-        // Revert
-        setListIdsWithGame(listIdsWithGame);
+        setMembership(listId, isInList); // revert
         toast.error(result.error ?? "Something went wrong.");
       } else {
         toast.success(

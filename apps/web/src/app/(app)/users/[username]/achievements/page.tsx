@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
 import { getUserByUsername } from "@/server/queries/users";
 import { getUserAchievementsPage } from "@/server/queries/platform-accounts";
 import type { ExternalPlatform } from "@/lib/db";

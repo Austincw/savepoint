@@ -3,6 +3,7 @@ import { withRateLimit } from "@/lib/ratelimit";
 import { getUserByUsername } from "@/server/queries/users";
 import { getUserAchievementsPage } from "@/server/queries/platform-accounts";
 import type { ExternalPlatform } from "@/generated/prisma/client";
+import { parsePageSize } from "@/lib/pagination";
 
 export const runtime = "nodejs";
 
@@ -24,9 +25,9 @@ export async function GET(req: NextRequest, context: RouteContext) {
   const { searchParams } = req.nextUrl;
   const platform = searchParams.get("platform") as ExternalPlatform | null;
   const cursor = searchParams.get("cursor") ?? undefined;
-  const limit = Math.min(parseInt(searchParams.get("limit") ?? "30", 10), 50);
+  const limit = parsePageSize(searchParams.get("limit"), 30);
 
-  const { data, hasMore, nextCursor } = await getUserAchievementsPage(
+  const { data, nextCursor } = await getUserAchievementsPage(
     profile.id,
     { platform: platform ?? undefined, cursor, limit }
   );

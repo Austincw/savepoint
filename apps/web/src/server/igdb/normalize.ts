@@ -1,6 +1,5 @@
 import type { IgdbGame } from "@/lib/igdb";
 import type { Prisma } from "@/lib/db";
-import { slugify } from "@/lib/utils";
 
 // ============================================================
 // Normalize IGDB API response → Prisma Game upsert payload
@@ -146,11 +145,4 @@ export function extractIgdbRelations(igdb: IgdbGame): NormalizedIgdbRelations {
     franchises,
     collections,
   };
-}
-
-// Build a URL-safe slug from a game title + year for Steam/MobyGames games
-// that don't have an IGDB-provided slug
-export function buildGameSlug(title: string, releaseYear?: number): string {
-  const base = slugify(title);
-  return releaseYear ? `${base}-${releaseYear}` : base;
 }

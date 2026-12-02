@@ -44,12 +44,6 @@ export interface XboxAchievementDefinition {
   rarityCurrentPercent?: string;  // "12.34"
 }
 
-export interface XboxTitleAchievements {
-  titleId: string;
-  titleName: string;
-  achievements: XboxAchievementDefinition[];
-}
-
 // ============================================================
 // Internal Helpers
 // ============================================================
@@ -106,31 +100,6 @@ export async function getXboxProfileByGamertag(
   return {
     xuid: user.id,
     gamertag: settings["Gamertag"] ?? gamertag,
-    gamerPicture: settings["GameDisplayPicRaw"] ?? null,
-    gamerscore: parseInt(settings["Gamerscore"] ?? "0", 10),
-  };
-}
-
-// Get a player's profile by their XUID
-export async function getXboxProfileByXuid(
-  xuid: string
-): Promise<XboxProfile | null> {
-  const data = await openXblFetch<{
-    profileUsers?: Array<{
-      id: string;
-      settings: Array<{ id: string; value: string }>;
-    }>;
-  }>(`/account/${xuid}`);
-
-  if (!data?.profileUsers?.length) return null;
-  const user = data.profileUsers[0];
-  const settings = Object.fromEntries(
-    (user.settings ?? []).map((s) => [s.id, s.value])
-  );
-
-  return {
-    xuid: user.id,
-    gamertag: settings["Gamertag"] ?? "Unknown",
     gamerPicture: settings["GameDisplayPicRaw"] ?? null,
     gamerscore: parseInt(settings["Gamerscore"] ?? "0", 10),
   };

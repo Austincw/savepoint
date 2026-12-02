@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getCachedFeed, setCachedFeed, invalidateFeedCache } from "@/lib/cache";
+import { getCachedFeed, setCachedFeed } from "@/lib/cache";
 import { buildPaginatedResult, decodeCursor } from "@/lib/pagination";
 import type { ActivityType } from "@/lib/db";
 import { Prisma } from "@/lib/db";
@@ -219,21 +219,4 @@ export async function recordActivity(data: {
 
   const { invalidateFollowerFeeds } = await import("@/lib/cache");
   await invalidateFollowerFeeds(toInvalidate);
-}
-
-// Get a user's own activity (for their profile activity tab)
-export async function getUserActivity(
-  userId: string,
-  cursor?: Date | null,
-  limit = 20
-) {
-  return prisma.activity.findMany({
-    where: {
-      userId,
-      ...(cursor ? { createdAt: { lt: cursor } } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: limit + 1,
-    select: activitySelect,
-  });
 }

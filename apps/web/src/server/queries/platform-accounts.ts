@@ -23,57 +23,6 @@ export const getUserPlatformAccounts = cache(async (userId: string) => {
   });
 });
 
-// Get a specific platform account for a user
-export const getPlatformAccount = cache(
-  async (userId: string, platform: ExternalPlatform) => {
-    return prisma.platformAccount.findUnique({
-      where: { userId_platform: { userId, platform } },
-      select: {
-        id: true,
-        platform: true,
-        externalId: true,
-        username: true,
-        accessToken: true,
-        refreshToken: true,
-        tokenExpiresAt: true,
-        isPublic: true,
-        syncedAt: true,
-      },
-    });
-  }
-);
-
-// ============================================================
-// Achievement Queries
-// ============================================================
-
-// Get all achievements for a game on a specific platform, with user's earned status
-export const getUserAchievementsForGame = cache(
-  async (userId: string, gameId: string, platform: ExternalPlatform) => {
-    const achievements = await prisma.achievement.findMany({
-      where: { gameId, platform },
-      include: {
-        userAchievements: {
-          where: { userId },
-          select: { earnedAt: true, isSpoiler: true },
-        },
-      },
-      orderBy: [
-        // Earned first, then by rarity (rarest first)
-        { isRare: "desc" },
-        { title: "asc" },
-      ],
-    });
-
-    return achievements.map((a) => ({
-      ...a,
-      earned: a.userAchievements.length > 0,
-      earnedAt: a.userAchievements[0]?.earnedAt ?? null,
-      isSpoiler: a.userAchievements[0]?.isSpoiler ?? false,
-    }));
-  }
-);
-
 // Get all achievements for a game across all platforms (for game page)
 export const getAllUserAchievementsForGame = cache(
   async (userId: string, gameId: string) => {
@@ -94,23 +43,6 @@ export const getAllUserAchievementsForGame = cache(
       earnedAt: a.userAchievements[0]?.earnedAt ?? null,
       isSpoiler: a.userAchievements[0]?.isSpoiler ?? false,
     }));
-  }
-);
-
-// Progress summary: how many achievements user has earned for a game
-export const getUserAchievementProgressForGame = cache(
-  async (userId: string, gameId: string) => {
-    const [total, earned] = await Promise.all([
-      prisma.achievement.count({ where: { gameId } }),
-      prisma.userAchievement.count({
-        where: {
-          userId,
-          achievement: { gameId },
-        },
-      }),
-    ]);
-
-    return { total, earned };
   }
 );
 
@@ -148,22 +80,3 @@ export async function getUserAchievementsPage(
 
   return { data, hasMore, nextCursor };
 }
-
-// Achievement stats for a user's profile
-export const getUserAchievementStats = cache(async (userId: string) => {
-  const [total, rare] = await Promise.all([
-    prisma.userAchievement.count({ where: { userId } }),
-    prisma.userAchievement.count({
-      where: { userId, achievement: { isRare: true } },
-    }),
-  ]);
-
-  // Breakdown by platform
-  const platformBreakdown = await prisma.userAchievement.groupBy({
-    by: ["platformAccountId"],
-    where: { userId },
-    _count: { _all: true },
-  });
-
-  return { total, rare, platformBreakdown };
-});

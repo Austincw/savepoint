@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { StarRatingDisplay } from "@/components/rating/star-rating-display";
 import { RatingHistogram } from "@/components/rating/rating-histogram";
 import { ReviewCard } from "@/components/review/review-card";
-import { LogModal, type ExistingLog, type ExistingReview } from "@/components/log/log-modal";
+import { LogModal, type ExistingReview } from "@/components/log/log-modal";
 import { GameCard } from "@/components/game/game-card";
 import { prisma } from "@/lib/prisma";
 import { getUserGameReview } from "@/server/queries/games";
@@ -632,8 +632,11 @@ export default async function GamePage({ params }: GamePageProps) {
                         href={`/lists/${list.id}`}
                         className="group flex items-start justify-between gap-2 text-sm hover:text-primary transition-colors"
                       >
-                        <span className="line-clamp-2 group-hover:text-primary transition-colors">
-                          {list.title}
+                        <span className="min-w-0">
+                          <span className="line-clamp-2 group-hover:text-primary transition-colors">
+                            {list.title}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">by {listOwner}</span>
                         </span>
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {list._count.entries}

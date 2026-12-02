@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { withRateLimit } from "@/lib/ratelimit";
 import { searchIgdbGames } from "@/lib/igdb";
 import { syncIgdbSearchResults } from "@/server/igdb/sync";
+import { parsePageSize } from "@/lib/pagination";
 
 // ============================================================
 // GET /api/igdb/search?q=<query>
@@ -32,10 +33,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const limit = Math.min(
-    parseInt(req.nextUrl.searchParams.get("limit") ?? "10", 10),
-    20 // Hard cap to prevent abuse
-  );
+  const limit = Math.min(parsePageSize(req.nextUrl.searchParams.get("limit"), 10), 20); // hard cap to prevent abuse
 
   try {
     // 1. Fetch from IGDB

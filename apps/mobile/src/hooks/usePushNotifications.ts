@@ -29,7 +29,7 @@ export function usePushNotifications() {
     // Handle notification received while app is in foreground
     notificationListener.current =
       Notifications.addNotificationReceivedListener((notification) => {
-        console.log("[push] Notification received:", notification);
+        if (__DEV__) console.log("[push] Notification received:", notification.request.identifier);
       });
 
     // Handle notification tap → navigate
