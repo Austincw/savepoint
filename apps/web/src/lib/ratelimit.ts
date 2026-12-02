@@ -70,9 +70,12 @@ interface RateLimitResult {
   reset: number;
 }
 
+// Limiters that protect against abuse (credential brute force, email spam)
+// fail closed when Redis is unreachable; general traffic fails open so a
+// cache outage degrades protection instead of taking down every API route.
+const FAIL_CLOSED: ReadonlySet<LimiterKey> = new Set<LimiterKey>(["auth", "contact"]);
+
 // Check rate limit and return result without throwing.
-// Fails open: if Redis is unreachable the request is allowed, so a cache
-// outage degrades protection instead of taking down every API route.
 export async function checkRateLimit(
   identifier: string,
   limiterKey: LimiterKey = "api"
@@ -87,9 +90,22 @@ export async function checkRateLimit(
     };
   } catch (err) {
     unstable_rethrow(err);
-    console.error(`[ratelimit] ${limiterKey} check failed; allowing request:`, err);
-    return { success: true, limit: 0, remaining: 0, reset: 0 };
+    const failClosed = FAIL_CLOSED.has(limiterKey);
+    console.error(
+      `[ratelimit] ${limiterKey} check failed; ${failClosed ? "rejecting" : "allowing"} request:`,
+      err
+    );
+    return { success: !failClosed, limit: 0, remaining: 0, reset: Date.now() + 60_000 };
   }
+}
+
+// Client IP from Vercel/Cloudflare forwarding headers
+export function getClientIp(headers: Headers): string {
+  return (
+    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    headers.get("x-real-ip") ??
+    "anonymous"
+  );
 }
 
 // ---- Route Handler middleware helper ----
@@ -106,13 +122,7 @@ export async function withRateLimit(
   // Custom identifier: defaults to IP, can override with user ID for auth'd routes
   identifier?: string
 ): Promise<NextResponse | null> {
-  // Use forwarded IP from Vercel/Cloudflare, fall back to request IP
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    req.headers.get("x-real-ip") ??
-    "anonymous";
-
-  const key = identifier ?? ip;
+  const key = identifier ?? getClientIp(req.headers);
   const result = await checkRateLimit(key, limiterKey);
 
   if (!result.success) {

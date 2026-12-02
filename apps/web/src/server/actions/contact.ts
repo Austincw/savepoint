@@ -1,7 +1,9 @@
 "use server";
 
 import { z } from "zod";
+import { headers } from "next/headers";
 import { Resend } from "resend";
+import { checkRateLimit, getClientIp } from "@/lib/ratelimit";
 import type { ActionResult } from "./log-game";
 
 // ── Sanitization helpers ─────────────────────────────────────────────────────
@@ -75,6 +77,11 @@ export async function sendContactMessage(
   // Honeypot check — silently succeed so bots don't know they were blocked
   if (parsed.data.website) {
     return { success: true, data: undefined };
+  }
+
+  const { success: allowed } = await checkRateLimit(getClientIp(await headers()), "contact");
+  if (!allowed) {
+    return { success: false, error: "Too many messages. Please try again later." };
   }
 
   // Sanitize all fields

@@ -5,6 +5,7 @@ import { prisma } from "./prisma";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { authConfig } from "./auth.config";
+import { checkRateLimit, getClientIp } from "./ratelimit";
 
 // ============================================================
 // Auth.js v5 Configuration
@@ -35,9 +36,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const parsed = credentialsSchema.safeParse(credentials);
         if (!parsed.success) return null;
+
+        // Brute-force protection (shares the "auth" limiter with mobile login)
+        const { success: allowed } = await checkRateLimit(getClientIp(request.headers), "auth");
+        if (!allowed) return null;
 
         const user = await prisma.user.findUnique({
           where: { email: parsed.data.email },
