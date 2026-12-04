@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getIgdbGameBySlug, searchIgdbGames } from "@/lib/igdb";
 import type { IgdbGame } from "@/lib/igdb";
@@ -9,7 +10,7 @@ import { normalizeIgdbGame, extractIgdbRelations } from "./normalize";
 // ============================================================
 // 1. Check local DB — return immediately if fresh (< 7 days old)
 // 2. If stale or missing: fetch from IGDB → upsert → return
-// 3. For PC games with steamAppId: also enrich with Steam data
+// 3. If IGDB is unavailable: serve the stale copy when we have one
 //
 // "getOrSyncGame" is the primary entry point for all game data access.
 // It's called from: game detail pages, log creation, search upserts.
@@ -34,8 +35,18 @@ export async function getOrSyncGame(slug: string): Promise<Game | null> {
     return cached;
   }
 
-  // 2. Fetch from IGDB
-  const igdbGame = await getIgdbGameBySlug(slug);
+  // 2. Fetch from IGDB. A stale copy beats an error page, so only let IGDB
+  //    failures (outage, bad credentials) surface when nothing is cached.
+  let igdbGame: IgdbGame | null;
+  try {
+    igdbGame = await getIgdbGameBySlug(slug);
+  } catch (err) {
+    unstable_rethrow(err);
+    if (!cached) throw err;
+    console.error(`[igdb] refresh failed for "${slug}"; serving stale copy:`, err);
+    return cached;
+  }
+
   if (!igdbGame) {
     // Game not in IGDB — return cached data even if stale rather than 404
     return cached ?? null;
