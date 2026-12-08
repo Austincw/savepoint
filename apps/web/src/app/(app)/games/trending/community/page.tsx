@@ -3,6 +3,7 @@ import Link from "next/link";
 import { TrendingUpIcon, ArrowLeftIcon } from "lucide-react";
 import { GameCard } from "@/components/game/game-card";
 import { getTrendingGames } from "@/server/queries/games";
+import { RANKING_DESCRIPTION } from "@/lib/trending-rank";
 
 export const metadata: Metadata = {
   title: "Trending on Savepoint — Savepoint",
@@ -30,7 +31,7 @@ export default async function CommunityTrendingPage() {
         Trending on Savepoint
       </h1>
       <p className="text-muted-foreground text-sm mb-2">
-        Ranked by how many players have logged each game. Recent activity breaks ties.
+        {RANKING_DESCRIPTION}
       </p>
       <Link
         href="/games/trending"

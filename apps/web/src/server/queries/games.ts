@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { compareTrending, RECENT_WINDOW_DAYS } from "@/lib/trending-rank";
 import { cache } from "react";
 
 // ============================================================
@@ -108,16 +109,10 @@ export async function getGameReviews(
   });
 }
 
-const TRENDING_WINDOW_DAYS = 30;
-
-// Trending on Savepoint, ranked by:
-//   1. players who have ever logged the game (one log per user per game)
-//   2. players who logged it in the last 30 days
-//   3. rating count, IGDB hypes, average rating
-// Recent activity only breaks ties, so a newly logged game never passes one
-// that more players have logged. This is an interim algorithm.
+// Trending on Savepoint. This gathers the numbers; the ranking rules live in
+// lib/trending-rank.ts.
 export async function getTrendingGames(limit = 20) {
-  const since = new Date(Date.now() - TRENDING_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  const since = new Date(Date.now() - RECENT_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 
   const countPlayers = async (createdAt?: { gte: Date }) => {
     const rows = await prisma.gameLog.groupBy({
@@ -135,15 +130,15 @@ export async function getTrendingGames(limit = 20) {
     select: { id: true, ratingCount: true, hypes: true, avgRating: true },
   });
   const topIds = candidates
-    .sort(
-      (a, b) =>
-        (total.get(b.id) ?? 0) - (total.get(a.id) ?? 0) ||
-        (recent.get(b.id) ?? 0) - (recent.get(a.id) ?? 0) ||
-        b.ratingCount - a.ratingCount ||
-        (b.hypes ?? 0) - (a.hypes ?? 0) ||
-        (b.avgRating ?? 0) - (a.avgRating ?? 0) ||
-        a.id.localeCompare(b.id)
-    )
+    .map((g) => ({
+      id: g.id,
+      totalPlayers: total.get(g.id) ?? 0,
+      recentPlayers: recent.get(g.id) ?? 0,
+      ratingCount: g.ratingCount,
+      hypes: g.hypes ?? 0,
+      avgRating: g.avgRating ?? 0,
+    }))
+    .sort(compareTrending)
     .slice(0, limit)
     .map((g) => g.id);
 
