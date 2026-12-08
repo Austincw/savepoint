@@ -75,6 +75,9 @@ function IgdbGameCard({ game }: { game: IgdbGame }) {
 
 // ---- Page ----
 
+// The rest of the list is on /games/trending/community
+const TRENDING_PREVIEW_COUNT = 12;
+
 interface GamesPageProps {
   searchParams: Promise<{ genre?: string | string[]; platform?: string | string[]; q?: string }>;
 }
@@ -93,7 +96,7 @@ export default async function GamesPage({ searchParams }: GamesPageProps) {
 
   const [session, trendingGames, recentGames, filteredGames] = await Promise.all([
     auth(),
-    hasSearch || hasFilters ? Promise.resolve([]) : getTrendingGames(20),
+    hasSearch || hasFilters ? Promise.resolve([]) : getTrendingGames(TRENDING_PREVIEW_COUNT),
     hasSearch || hasFilters ? Promise.resolve([]) : getRecentlyLoggedGames(20),
     hasFilters
       ? getIgdbGamesByFilter({ genreIds, platformIds, limit: 40 }).catch(() => [] as IgdbGame[])
@@ -214,7 +217,7 @@ export default async function GamesPage({ searchParams }: GamesPageProps) {
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-5">
-                  {trendingGames.slice(0, 20).map((game) => (
+                  {trendingGames.map((game) => (
                     <GameCard
                       key={game.id}
                       game={{ ...game, ratingCount: game.ratingCount }}
