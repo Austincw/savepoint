@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@/lib/auth";
+import { refreshGameRatingStats } from "@/server/igdb/sync";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { recordActivity } from "@/server/queries/feed";
@@ -69,10 +70,7 @@ export async function createReview(
         });
       }
       // Update denormalized rating stats
-      await enqueueJob({
-        type: "update-game-ratings",
-        payload: { gameId },
-      });
+      await refreshGameRatingStats(gameId);
     }
 
     // Record activity (only for public reviews)

@@ -23,7 +23,6 @@ export type JobType =
   | "sync-steam-achievements"
   | "sync-psn-trophies"
   | "sync-xbox-achievements"
-  | "update-game-ratings"
   | "send-notification";
 
 export interface Job<T = unknown> {
@@ -38,10 +37,6 @@ export interface SyncAchievementsPayload {
   userId: string;
   platformAccountId: string;
   gameId?: string;   // If null: sync all games for this account
-}
-
-export interface UpdateGameRatingsPayload {
-  gameId: string;
 }
 
 export interface SendNotificationPayload {
@@ -96,14 +91,6 @@ async function processJob<T>(job: Job<T>): Promise<void> {
       const { syncXboxAchievements } = await import("../actions/sync-achievements");
       await syncXboxAchievements(
         job.payload as SyncAchievementsPayload
-      );
-      break;
-    }
-
-    case "update-game-ratings": {
-      const { updateGameRatingStats } = await import("../igdb/sync");
-      await updateGameRatingStats(
-        (job.payload as UpdateGameRatingsPayload).gameId
       );
       break;
     }

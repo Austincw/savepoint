@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
+import { refreshGameRatingStats } from "@/server/igdb/sync";
 import { prisma } from "@/lib/prisma";
 import { recordActivity } from "@/server/queries/feed";
-import { enqueueJob } from "@/server/jobs/queue";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import { z } from "zod";
 
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
       if (existingLog) {
         await prisma.gameLog.update({ where: { id: existingLog.id }, data: { rating } });
       }
-      await enqueueJob({ type: "update-game-ratings", payload: { gameId } });
+      await refreshGameRatingStats(gameId);
     }
 
     if (!isPrivate) {

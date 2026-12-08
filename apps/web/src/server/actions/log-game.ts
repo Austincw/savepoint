@@ -1,11 +1,11 @@
 "use server";
 
 import { auth } from "@/lib/auth";
+import { refreshGameRatingStats } from "@/server/igdb/sync";
 import { prisma } from "@/lib/prisma";
 import { publicRatingChanged } from "@/lib/ratings";
 import { z } from "zod";
 import { recordActivity } from "@/server/queries/feed";
-import { enqueueJob } from "@/server/jobs/queue";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import type { CompletionStatus } from "@/lib/db";
 
@@ -122,10 +122,7 @@ export async function logGame(
     // If rating changed, enqueue a background job to update denormalized stats
     const ratingChanged = publicRatingChanged(existing, { rating, isPrivate });
     if (ratingChanged) {
-      await enqueueJob({
-        type: "update-game-ratings",
-        payload: { gameId },
-      });
+      await refreshGameRatingStats(gameId);
     }
 
     // Record activity (only for non-private logs)

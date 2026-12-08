@@ -1,10 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
+import { refreshGameRatingStats } from "@/server/igdb/sync";
 import { prisma } from "@/lib/prisma";
 import { publicRatingChanged } from "@/lib/ratings";
 import { recordActivity } from "@/server/queries/feed";
-import { enqueueJob } from "@/server/jobs/queue";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import { z } from "zod";
 import type { CompletionStatus } from "@/lib/db";
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
 
     const ratingChanged = publicRatingChanged(existing, { rating, isPrivate });
     if (ratingChanged) {
-      await enqueueJob({ type: "update-game-ratings", payload: { gameId } });
+      await refreshGameRatingStats(gameId);
     }
 
     if (!isPrivate) {
@@ -167,7 +167,7 @@ export async function DELETE(req: NextRequest) {
 
     await prisma.gameLog.delete({ where: { id: logId } });
 
-    await enqueueJob({ type: "update-game-ratings", payload: { gameId: log.gameId } });
+    await refreshGameRatingStats(log.gameId);
 
     if (user.username) invalidateUser(user.username);
     invalidateGame(log.game.slug);
