@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 import { auth } from "./auth";
+import { isSessionRevoked } from "./session-revocation";
 
 // ============================================================
 // Dual Auth Helper
@@ -41,6 +42,8 @@ export async function getSessionUser(req?: NextRequest): Promise<SessionUser | n
 
     if (!payload.id || typeof payload.id !== "string") return null;
     if (!payload.email || typeof payload.email !== "string") return null;
+    // iat is in whole seconds, so round up to avoid rejecting a login made just after a reset
+    if (await isSessionRevoked(payload.id, ((payload.iat ?? 0) + 1) * 1000 - 1)) return null;
 
     return {
       id: payload.id,

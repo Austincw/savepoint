@@ -1,12 +1,12 @@
-import NextAuth from "next-auth";
-import { authConfig } from "@/lib/auth.config";
+import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 
 // ============================================================
 // Next.js Proxy — Node.js Runtime
 //
-// Uses the edge-safe authConfig (no Prisma, no bcrypt).
-// JWT verification only — no DB queries.
+// Uses the full auth config, so a session revoked by a password reset is
+// rejected (and its cookie cleared) here too. Without that, the guard and
+// the pages would disagree and redirect back and forth.
 //
 // Responsibilities:
 // 1. Auth-gate protected routes (redirect to /login)
@@ -26,8 +26,6 @@ const PROTECTED_PREFIXES = [
 
 // Routes that authenticated users should NOT access (redirect to /feed)
 const AUTH_REDIRECTS = ["/login", "/register"];
-
-const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
   const { nextUrl, auth: session } = req;

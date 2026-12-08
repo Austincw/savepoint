@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { authConfig } from "./auth.config";
 import { checkRateLimit, getClientIp } from "./ratelimit";
+import { isSessionRevoked } from "./session-revocation";
 
 // ============================================================
 // Auth.js v5 Configuration
@@ -75,12 +76,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt({ token, user, trigger, session }) {
       if (user?.id) {
         token.id = user.id;
+        token.signedInAt = Date.now();
         const dbUser = await prisma.user.findUnique({
           where: { id: user.id },
           select: { username: true, displayName: true },
         });
         token.username = dbUser?.username ?? null;
         token.displayName = dbUser?.displayName ?? null;
+      } else if (token.id) {
+        // Returning null ends the session
+        const signedInAt = (token.signedInAt as number | undefined) ?? 0;
+        if (await isSessionRevoked(token.id as string, signedInAt)) return null;
       }
       if (trigger === "update" && session) {
         if (session.username) token.username = session.username;
