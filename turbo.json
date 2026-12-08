@@ -17,7 +17,9 @@
         "SUPABASE_SERVICE_ROLE_KEY",
         "AUTH_TWITCH_ID",
         "AUTH_TWITCH_SECRET",
-        "NEXTAUTH_URL"
+        "NEXTAUTH_URL",
+        "EMAIL_FROM",
+        "VERCEL_ENV"
       ]
     },
     "dev": {

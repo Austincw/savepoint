@@ -8,26 +8,33 @@ const db = vi.hoisted(() => ({
   users: new Map<string, { id: string; email: string | null; username: string | null; displayName: string | null; name: string | null }>(),
 }));
 
-vi.mock("./prisma", () => ({
-  prisma: {
+vi.mock("./prisma", () => {
+  const prisma = {
+    $queryRaw: async () => [],
+    $transaction: async (run: (tx: unknown) => unknown): Promise<unknown> => run(prisma),
     mobileRefreshToken: {
       create: async ({ data }: { data: { userId: string; tokenHash: string; expiresAt: Date } }) => {
         db.refreshTokens.set(data.tokenHash, data);
         return data;
       },
       findUnique: async ({ where }: { where: { tokenHash: string } }) => db.refreshTokens.get(where.tokenHash) ?? null,
-      delete: async ({ where }: { where: { tokenHash: string } }) => {
-        db.refreshTokens.delete(where.tokenHash);
-      },
-      deleteMany: async ({ where }: { where: { userId: string } }) => {
-        for (const [hash, row] of db.refreshTokens) if (row.userId === where.userId) db.refreshTokens.delete(hash);
+      deleteMany: async ({ where }: { where: { userId?: string; tokenHash?: string } }) => {
+        let count = 0;
+        for (const [hash, row] of db.refreshTokens) {
+          if (row.userId === where.userId || hash === where.tokenHash) {
+            db.refreshTokens.delete(hash);
+            count++;
+          }
+        }
+        return { count };
       },
     },
     user: {
       findUnique: async ({ where }: { where: { id: string } }) => db.users.get(where.id) ?? null,
     },
-  },
-}));
+  };
+  return { prisma };
+});
 
 import {
   issueMobileTokens,

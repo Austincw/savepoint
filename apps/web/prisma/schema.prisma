@@ -31,6 +31,7 @@ model User {
   website       String?
   location      String?
   passwordHash  String?             // Only set for Credentials provider users
+  passwordChangedAt DateTime?       // Logins from before this are rejected
   expoPushToken String?             // Expo push token for mobile push notifications
 
   createdAt     DateTime  @default(now())

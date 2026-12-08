@@ -57,6 +57,14 @@ const limiters = {
     prefix: "rl:contact",
     analytics: true,
   }),
+
+  // Password reset emails: 5 per hour
+  passwordReset: new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(5, "1 h"),
+    prefix: "rl:password-reset",
+    analytics: true,
+  }),
 } as const;
 
 export type LimiterKey = keyof typeof limiters;
@@ -73,7 +81,7 @@ interface RateLimitResult {
 // Limiters that protect against abuse (credential brute force, email spam)
 // fail closed when Redis is unreachable; general traffic fails open so a
 // cache outage degrades protection instead of taking down every API route.
-const FAIL_CLOSED: ReadonlySet<LimiterKey> = new Set<LimiterKey>(["auth", "contact"]);
+const FAIL_CLOSED: ReadonlySet<LimiterKey> = new Set<LimiterKey>(["auth", "contact", "passwordReset"]);
 
 // Check rate limit and return result without throwing.
 export async function checkRateLimit(
