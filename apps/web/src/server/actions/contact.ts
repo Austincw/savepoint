@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { headers } from "next/headers";
-import { Resend } from "resend";
+import { sendEmail } from "@/lib/email";
 import { checkRateLimit, getClientIp } from "@/lib/ratelimit";
 import type { ActionResult } from "./log-game";
 
@@ -117,9 +117,7 @@ export async function sendContactMessage(
   }
 
   try {
-    const resend = new Resend(apiKey);
-
-    await resend.emails.send({
+    await sendEmail({
       from: "Savepoint Contact <onboarding@resend.dev>",
       to: contactEmail,
       replyTo: email,

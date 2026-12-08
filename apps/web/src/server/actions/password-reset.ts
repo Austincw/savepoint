@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
+import { newPasswordSchema } from "@/lib/password-rules";
 import { getAppUrl } from "@/lib/app-url";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { createPasswordResetToken, resetPassword } from "@/lib/password-reset";
@@ -15,8 +16,7 @@ const requestSchema = z.object({ email: z.string().trim().email().max(254) });
 
 const resetSchema = z.object({
   token: z.string().min(1).max(200),
-  // Same rules as registration
-  password: z.string().min(8).max(128),
+  password: newPasswordSchema,
 });
 
 export async function requestPasswordReset(input: { email: string }): Promise<Result> {

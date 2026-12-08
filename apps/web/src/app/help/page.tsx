@@ -84,6 +84,7 @@ const SECTIONS = [
     bullets: [
       "View stats: total games logged, reviews written, followers, following count, and total playtime",
       "Browse their game log, reviews, and public lists via tabs",
+      "Your own private logs appear on your profile marked Private — only you can see them",
       "Follow or unfollow the user with the Follow button",
       "Visit /users/[username]/achievements to see their earned trophies and achievements",
       "Edit your own profile from Settings → Profile",
@@ -123,6 +124,17 @@ const SECTIONS = [
       "Set your display name, bio, location, and website",
       "Upload a custom avatar image (JPEG, PNG, WebP, or GIF, max 2 MB)",
       "Danger zone: permanently delete your account and all associated data",
+    ],
+  },
+  {
+    id: "privacy",
+    title: "Privacy & Security",
+    url: "/settings/privacy",
+    summary: "Manage how you sign in.",
+    bullets: [
+      "Change your email address — you'll need your current password",
+      "Change your password, which signs you out on your other devices",
+      "If you signed up with Google, Discord, or Twitch, you can add a password shortly after signing in",
     ],
   },
   {

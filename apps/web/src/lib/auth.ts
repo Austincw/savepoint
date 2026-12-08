@@ -1,16 +1,18 @@
 import NextAuth from "next-auth";
+import Google from "next-auth/providers/google";
+import Discord from "next-auth/providers/discord";
+import Twitch from "next-auth/providers/twitch";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "./prisma";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { authConfig } from "./auth.config";
 import { checkRateLimit, getClientIp } from "./ratelimit";
 import { isSessionRevoked } from "./session-revocation";
 
 // ============================================================
 // Auth.js v5 Configuration
-// Session strategy: JWT (recommended for Next.js edge middleware)
+// Session strategy: JWT. Also used by proxy.ts for route protection.
 // PrismaAdapter: persists OAuth accounts and user records to Postgres
 //
 // Session shape: { user: { id, email, name, image, username } }
@@ -24,14 +26,34 @@ const credentialsSchema = z.object({
 });
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  ...authConfig,
   adapter: PrismaAdapter(prisma),
+  session: { strategy: "jwt" },
+
+  pages: {
+    signIn: "/login",
+    newUser: "/onboarding/username",
+    error: "/login",
+  },
 
   providers: [
-    // Spread OAuth providers from edge-safe config
-    ...authConfig.providers,
+    Google({
+      clientId: process.env.AUTH_GOOGLE_ID!,
+      clientSecret: process.env.AUTH_GOOGLE_SECRET!,
+    }),
+    ...(process.env.AUTH_DISCORD_ID && process.env.AUTH_DISCORD_SECRET
+      ? [Discord({
+          clientId: process.env.AUTH_DISCORD_ID,
+          clientSecret: process.env.AUTH_DISCORD_SECRET,
+        })]
+      : []),
+    ...(process.env.AUTH_TWITCH_ID && process.env.AUTH_TWITCH_SECRET
+      ? [Twitch({
+          clientId: process.env.AUTH_TWITCH_ID,
+          clientSecret: process.env.AUTH_TWITCH_SECRET,
+        })]
+      : []),
 
-    // ---- Email / Password (Node.js only — bcrypt not edge-compatible) ----
+    // ---- Email / Password ----
     Credentials({
       credentials: {
         email: { label: "Email", type: "email" },
@@ -69,7 +91,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
 
-  // Override the edge-safe callbacks with full Node.js versions that can hit the DB
   callbacks: {
     // On first sign-in: fetch username/displayName from DB and store in JWT.
     // On subsequent requests: token already has these fields — passthrough.

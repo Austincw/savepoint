@@ -5,12 +5,23 @@ import { RESET_TOKEN_TTL_MINUTES } from "./password-reset";
 // to an address on a verified domain to reach everyone else.
 const DEFAULT_FROM = "Savepoint <onboarding@resend.dev>";
 
-export async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<void> {
+export async function sendEmail(message: {
+  from: string;
+  to: string;
+  subject: string;
+  text: string;
+  replyTo?: string;
+}): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error("Missing RESEND_API_KEY env var");
 
   // Resend reports most failures in `error` rather than throwing
-  const { error } = await new Resend(apiKey).emails.send({
+  const { error } = await new Resend(apiKey).emails.send(message);
+  if (error) throw new Error(`Resend: ${error.message}`);
+}
+
+export async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<void> {
+  await sendEmail({
     from: process.env.EMAIL_FROM || DEFAULT_FROM,
     to,
     subject: "Reset your Savepoint password",
@@ -23,5 +34,4 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
       "If you didn't ask for this, you can ignore this email.",
     ].join("\n"),
   });
-  if (error) throw new Error(`Resend: ${error.message}`);
 }

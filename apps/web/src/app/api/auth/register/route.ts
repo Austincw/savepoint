@@ -3,10 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { withRateLimit } from "@/lib/ratelimit";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { newPasswordSchema } from "@/lib/password-rules";
 
 const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8).max(128),
+  password: newPasswordSchema,
 });
 
 export const runtime = "nodejs";
