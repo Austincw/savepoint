@@ -28,3 +28,16 @@ export const IGDB_PLATFORMS = [
   { id: 39,  name: "iOS",         fullName: "iOS" },
   { id: 34,  name: "Android",     fullName: "Android" },
 ] as const;
+
+// Platforms offered in the log form. IDs are IGDB platform IDs; they must match
+// IGDB_PLATFORMS above (covered by game-filters.test.ts).
+export const LOG_PLATFORMS = [
+  { id: 6,   label: "PC / Steam" },
+  { id: 169, label: "Xbox Series X|S" },
+  { id: 49,  label: "Xbox One" },
+  { id: 167, label: "PlayStation 5" },
+  { id: 48,  label: "PlayStation 4" },
+  { id: 130, label: "Nintendo Switch" },
+  { id: 39,  label: "iOS" },
+  { id: 34,  label: "Android" },
+] as const;

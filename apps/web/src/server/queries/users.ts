@@ -137,28 +137,43 @@ export async function getUserFollowing(
   });
 }
 
-// Get paginated game logs for a user's profile page
+export const PROFILE_LOGS_PAGE_SIZE = 24;
+
+const platformBadgeSelect = {
+  platform: { select: { name: true, abbreviation: true, slug: true } },
+} as const;
+
+// Get paginated game logs for a user's profile page.
+// Pass includePrivate only when the viewer is the owner.
 export async function getUserGameLogs(
   userId: string,
   opts: {
     cursor?: Date | null;
     limit?: number;
     status?: CompletionStatus;
-    isPrivate?: boolean;
+    includePrivate?: boolean;
   } = {}
 ) {
-  const { cursor, limit = 24, status, isPrivate = false } = opts;
+  const { cursor, limit = PROFILE_LOGS_PAGE_SIZE, status, includePrivate = false } = opts;
 
   return prisma.gameLog.findMany({
     where: {
       userId,
-      isPrivate: isPrivate ? undefined : false,
+      isPrivate: includePrivate ? undefined : false,
       ...(status ? { status } : {}),
       ...(cursor ? { createdAt: { lt: cursor } } : {}),
     },
     orderBy: { createdAt: "desc" },
     take: limit + 1,
-    include: {
+    // Selected field by field: these rows are sent to the browser, and logs
+    // also hold private notes
+    select: {
+      id: true,
+      status: true,
+      rating: true,
+      isPrivate: true,
+      createdAt: true,
+      platforms: { select: platformBadgeSelect },
       game: {
         select: {
           id: true,
@@ -168,10 +183,6 @@ export async function getUserGameLogs(
           releaseDate: true,
           avgRating: true,
           ratingCount: true,
-          platforms: {
-            include: { platform: { select: { name: true, abbreviation: true, slug: true } } },
-            take: 3,
-          },
         },
       },
     },

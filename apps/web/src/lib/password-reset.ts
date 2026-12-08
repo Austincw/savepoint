@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./prisma";
 
 // ============================================================
@@ -15,6 +16,24 @@ export const RESET_TOKEN_TTL_MINUTES = 60;
 
 const IDENTIFIER_PREFIX = "password-reset:";
 
+export const passwordResetIdentifier = (userId: string) => `${IDENTIFIER_PREFIX}${userId}`;
+
+// Stores a new password hash and signs the user out everywhere. Run in a transaction.
+export async function applyNewPassword(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  passwordHash: string
+): Promise<void> {
+  // Wait for any in-progress token refresh before taking the timestamp, so every
+  // token it issued is older than passwordChangedAt
+  await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR UPDATE`;
+  await tx.user.update({
+    where: { id: userId },
+    data: { passwordHash, passwordChangedAt: new Date() },
+  });
+  await tx.mobileRefreshToken.deleteMany({ where: { userId } });
+}
+
 const hashToken = (raw: string) => createHash("sha256").update(raw).digest("hex");
 
 // Returns the raw token to email, or null if no account uses this address.
@@ -23,7 +42,7 @@ export async function createPasswordResetToken(email: string): Promise<string | 
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (!user) return null;
 
-  const identifier = `${IDENTIFIER_PREFIX}${user.id}`;
+  const identifier = passwordResetIdentifier(user.id);
   const raw = randomBytes(32).toString("hex");
 
   await prisma.$transaction([
@@ -59,14 +78,7 @@ export async function resetPassword(rawToken: string, newPassword: string): Prom
     if (count !== 1) return false;
 
     const userId = found.identifier.slice(IDENTIFIER_PREFIX.length);
-    // Wait for any in-progress token refresh before taking the timestamp, so every
-    // token it issued is older than passwordChangedAt
-    await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR UPDATE`;
-    await tx.user.update({
-      where: { id: userId },
-      data: { passwordHash, passwordChangedAt: new Date() },
-    });
-    await tx.mobileRefreshToken.deleteMany({ where: { userId } });
+    await applyNewPassword(tx, userId, passwordHash);
     return true;
   });
 }

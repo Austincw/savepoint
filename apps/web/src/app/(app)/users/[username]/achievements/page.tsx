@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { ArrowLeftIcon, TrophyIcon } from "lucide-react";
+import { auth } from "@/lib/auth";
 import { getUserByUsername } from "@/server/queries/users";
 import { getUserAchievementsPage } from "@/server/queries/platform-accounts";
 import type { ExternalPlatform } from "@/lib/db";
@@ -36,8 +38,9 @@ export default async function UserAchievementsPage({
     searchParams,
   ]);
 
-  const user = await getUserByUsername(username);
+  const [user, session] = await Promise.all([getUserByUsername(username), auth()]);
   if (!user) notFound();
+  const isOwnProfile = session?.user?.id === user.id;
 
   const platformFilter =
     platformParam && ["STEAM", "PSN", "XBOX"].includes(platformParam.toUpperCase())
@@ -52,26 +55,30 @@ export default async function UserAchievementsPage({
   const displayName = user.displayName ?? user.name ?? username;
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <Link
-            href={`/users/${username}`}
-            className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
-            ← {displayName}
-          </Link>
-          <h1 className="text-xl font-bold mt-1">Achievements</h1>
+      <div>
+        <Link
+          href={`/users/${username}`}
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-4"
+        >
+          <ArrowLeftIcon className="size-4" />
+          Back to {displayName}
+        </Link>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <TrophyIcon className="size-6 text-primary" />
+            Achievements
+          </h1>
+          <span className="text-sm text-muted-foreground">
+            {achievements.length}
+            {hasMore ? "+" : ""} earned
+          </span>
         </div>
-        <span className="text-sm text-muted-foreground">
-          {achievements.length}
-          {hasMore ? "+" : ""} earned
-        </span>
       </div>
 
       {/* Platform filter tabs */}
-      <div className="flex gap-1 flex-wrap">
+      <div className="flex gap-2 flex-wrap">
         {PLATFORM_FILTERS.map((p) => {
           const isActive =
             p === "ALL" ? !platformFilter : platformFilter === p;
@@ -84,10 +91,10 @@ export default async function UserAchievementsPage({
             <Link
               key={p}
               href={href}
-              className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
+              className={`px-4 py-1.5 rounded-full border text-sm font-medium transition-colors ${
                 isActive
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:text-foreground"
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border text-muted-foreground hover:text-foreground hover:bg-accent"
               }`}
             >
               {PLATFORM_LABELS[p]}
@@ -98,12 +105,21 @@ export default async function UserAchievementsPage({
 
       {/* Achievements grid */}
       {achievements.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border p-12 text-center">
+        <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-card/40 px-6 py-16 text-center">
+          <TrophyIcon className="size-12 text-muted-foreground/30" />
           <p className="text-muted-foreground text-sm">
             {platformFilter
               ? `No ${PLATFORM_LABELS[platformFilter]} achievements earned yet.`
-              : "No achievements earned yet. Link a platform account to sync achievements."}
+              : "No achievements earned yet."}
           </p>
+          {isOwnProfile && (
+            <Link
+              href="/settings/accounts"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+            >
+              Link a platform account
+            </Link>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -111,7 +127,7 @@ export default async function UserAchievementsPage({
             <Link
               key={ua.id}
               href={`/games/${ua.achievement.game.slug}`}
-              className="flex items-start gap-3 rounded-lg border border-border p-3 hover:bg-muted/40 transition-colors"
+              className="flex items-start gap-3 rounded-lg border border-border bg-card p-4 hover:bg-accent transition-colors"
             >
               {/* Achievement icon */}
               <div className="w-12 h-12 shrink-0 rounded-lg overflow-hidden bg-muted flex items-center justify-center">

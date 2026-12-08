@@ -111,7 +111,7 @@ export async function logGame(
     }
 
     // Update platform associations if provided
-    if (platformIds && platformIds.length > 0) {
+    if (platformIds) {
       await prisma.gameLogPlatform.deleteMany({ where: { gameLogId: logId } });
       await prisma.gameLogPlatform.createMany({
         data: platformIds.map((platformId) => ({ gameLogId: logId, platformId })),
