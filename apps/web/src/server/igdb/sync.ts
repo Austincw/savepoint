@@ -319,7 +319,7 @@ export async function upsertIgdbGame(igdbGame: IgdbGame): Promise<Game | null> {
 
 // Called after every rating change to update the denormalized avgRating and histogram.
 // This keeps game pages fast — no aggregation query needed at render time.
-export async function updateGameRatingStats(gameId: string): Promise<void> {
+async function updateGameRatingStats(gameId: string): Promise<void> {
   // Get all non-null ratings for this game
   const logs = await prisma.gameLog.findMany({
     where: { gameId, rating: { not: null }, isPrivate: false },

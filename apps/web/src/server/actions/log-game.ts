@@ -119,7 +119,7 @@ export async function logGame(
       });
     }
 
-    // If rating changed, enqueue a background job to update denormalized stats
+    // If the public rating changed, update the game's rating stats
     const ratingChanged = publicRatingChanged(existing, { rating, isPrivate });
     if (ratingChanged) {
       await refreshGameRatingStats(gameId);

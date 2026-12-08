@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { newPasswordSchema } from "@/lib/password-rules";
 import { auth } from "@/lib/auth";
 import { changeEmail, changePassword, type AccountResult } from "@/lib/account";
 import { checkRateLimit } from "@/lib/ratelimit";
@@ -13,7 +14,7 @@ const emailSchema = z.object({
 
 const passwordSchema = z.object({
   currentPassword: z.string().max(200).optional(),
-  newPassword: z.string().min(8).max(128), // same rules as registration
+  newPassword: newPasswordSchema,
 });
 
 // Signed in, and not guessing passwords too quickly
