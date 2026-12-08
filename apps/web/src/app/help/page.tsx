@@ -45,7 +45,7 @@ const SECTIONS = [
     summary: "Discover what's hot right now and what's on the horizon.",
     bullets: [
       "Trending across gaming is sourced from IGDB based on recent releases and hype",
-      "Trending on Savepoint (View all on the Games page) shows what the Savepoint community is rating",
+      "Trending on Savepoint (View all on the Games page) ranks games by how many players logged them in the last 30 days, followed by all-time favorites",
       "Coming Soon shows the most anticipated upcoming releases with their expected dates",
       "IGDB data refreshes hourly — check back often for the latest",
     ],

@@ -108,16 +108,47 @@ export async function getGameReviews(
   });
 }
 
-// Get trending games (cached in Redis separately, but this is the DB fallback)
+const TRENDING_WINDOW_DAYS = 30;
+
+// All-time ranking, also used to break ties between equally active games
+const allTimeOrder = [
+  { ratingCount: "desc" as const },
+  { hypes: "desc" as const },
+  { avgRating: "desc" as const },
+  { id: "asc" as const }, // keeps full ties in the same order on every page
+];
+
+// Trending on Savepoint: games ranked by how many players logged them in the
+// last 30 days (one log per user per game). Any remaining slots are filled
+// with the all-time most rated games, so the list stays full in quiet periods.
 export async function getTrendingGames(limit = 20) {
-  return prisma.game.findMany({
-    where: {
-      ratingCount: { gte: 1 },
-    },
-    orderBy: [{ ratingCount: "desc" }, { hypes: "desc" }, { avgRating: "desc" }],
-    take: limit,
+  const since = new Date(Date.now() - TRENDING_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+
+  const activity = await prisma.gameLog.groupBy({
+    by: ["gameId"],
+    where: { isPrivate: false, createdAt: { gte: since } },
+    _count: { gameId: true },
+  });
+  const players = new Map(activity.map((a) => [a.gameId, a._count.gameId]));
+
+  const active = await prisma.game.findMany({
+    where: { id: { in: [...players.keys()] } },
+    orderBy: allTimeOrder,
     include: gameCardInclude,
   });
+  // Stable sort: games with equal activity keep their all-time order
+  active.sort((a, b) => players.get(b.id)! - players.get(a.id)!);
+
+  if (active.length >= limit) return active.slice(0, limit);
+
+  const fill = await prisma.game.findMany({
+    where: { ratingCount: { gte: 1 }, id: { notIn: [...players.keys()] } },
+    orderBy: allTimeOrder,
+    take: limit - active.length,
+    include: gameCardInclude,
+  });
+
+  return [...active, ...fill];
 }
 
 // Get recently logged games (for the home page / discovery)
