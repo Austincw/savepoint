@@ -12,39 +12,40 @@ vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 import { getTrendingGames } from "./games";
 
 const logged = (gameId: string, players: number) => ({ gameId, _count: { gameId: players } });
-const ids = (games: { id: string }[]) => games.map((g) => g.id);
+const game = (id: string, ratingCount = 0) => ({ id, ratingCount, hypes: null, avgRating: null });
+
+// First groupBy is all-time, second is the last 30 days
+function setup(total: unknown[], recent: unknown[], games: { id: string }[]) {
+  mocks.prisma.gameLog.groupBy.mockResolvedValueOnce(total).mockResolvedValueOnce(recent);
+  mocks.prisma.game.findMany.mockImplementation(async ({ where }) =>
+    where.id ? games.filter((g) => where.id.in.includes(g.id)) : games
+  );
+}
+
+const rank = async (limit = 10) => (await getTrendingGames(limit)).map((g) => g.id);
 
 describe("getTrendingGames", () => {
   beforeEach(() => vi.resetAllMocks());
 
-  it("ranks by recent players, keeping all-time order for ties", async () => {
-    mocks.prisma.gameLog.groupBy.mockResolvedValue([logged("a", 1), logged("b", 3), logged("c", 1)]);
-    // Database returns them in all-time order
-    mocks.prisma.game.findMany
-      .mockResolvedValueOnce([{ id: "c" }, { id: "a" }, { id: "b" }])
-      .mockResolvedValueOnce([]);
+  it("never ranks a newly logged game above one with more players", async () => {
+    setup([logged("new", 1), logged("old", 3)], [logged("new", 1)], [game("new"), game("old")]);
 
-    expect(ids(await getTrendingGames(5))).toEqual(["b", "c", "a"]);
+    expect(await rank()).toEqual(["old", "new"]);
   });
 
-  it("fills remaining slots with all-time games, without duplicates", async () => {
-    mocks.prisma.gameLog.groupBy.mockResolvedValue([logged("a", 1)]);
-    mocks.prisma.game.findMany
-      .mockResolvedValueOnce([{ id: "a" }])
-      .mockResolvedValueOnce([{ id: "x" }, { id: "y" }]);
+  it("breaks ties on total players with recent activity", async () => {
+    setup(
+      [logged("quiet", 2), logged("active", 2)],
+      [logged("active", 1)],
+      [game("quiet", 2), game("active")]
+    );
 
-    expect(ids(await getTrendingGames(3))).toEqual(["a", "x", "y"]);
-    expect(mocks.prisma.game.findMany.mock.calls[1][0]).toMatchObject({
-      where: { id: { notIn: ["a"] } },
-      take: 2,
-    });
+    expect(await rank()).toEqual(["active", "quiet"]);
   });
 
-  it("skips the all-time query when recent activity fills the list", async () => {
-    mocks.prisma.gameLog.groupBy.mockResolvedValue([logged("a", 2), logged("b", 1)]);
-    mocks.prisma.game.findMany.mockResolvedValueOnce([{ id: "a" }, { id: "b" }]);
+  it("falls back to rating count, then applies the limit", async () => {
+    setup([], [], [game("a", 1), game("b", 3), game("c", 2)]);
 
-    expect(ids(await getTrendingGames(1))).toEqual(["a"]);
-    expect(mocks.prisma.game.findMany).toHaveBeenCalledTimes(1);
+    expect(await rank(2)).toEqual(["b", "c"]);
   });
 });

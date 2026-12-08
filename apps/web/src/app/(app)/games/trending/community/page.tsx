@@ -6,10 +6,10 @@ import { getTrendingGames } from "@/server/queries/games";
 
 export const metadata: Metadata = {
   title: "Trending on Savepoint — Savepoint",
-  description: "The games the Savepoint community is playing right now.",
+  description: "The games the Savepoint community plays most.",
 };
 
-// Reads from our own database — render per request so new ratings show up
+// Reads from our own database — render per request so new logs show up
 export const dynamic = "force-dynamic";
 
 export default async function CommunityTrendingPage() {
@@ -30,7 +30,7 @@ export default async function CommunityTrendingPage() {
         Trending on Savepoint
       </h1>
       <p className="text-muted-foreground text-sm mb-2">
-        Ranked by players logging them in the last 30 days, followed by all-time favorites.
+        Ranked by how many players have logged each game. Recent activity breaks ties.
       </p>
       <Link
         href="/games/trending"

@@ -110,45 +110,48 @@ export async function getGameReviews(
 
 const TRENDING_WINDOW_DAYS = 30;
 
-// All-time ranking, also used to break ties between equally active games
-const allTimeOrder = [
-  { ratingCount: "desc" as const },
-  { hypes: "desc" as const },
-  { avgRating: "desc" as const },
-  { id: "asc" as const }, // keeps full ties in the same order on every page
-];
-
-// Trending on Savepoint: games ranked by how many players logged them in the
-// last 30 days (one log per user per game). Any remaining slots are filled
-// with the all-time most rated games, so the list stays full in quiet periods.
+// Trending on Savepoint, ranked by:
+//   1. players who have ever logged the game (one log per user per game)
+//   2. players who logged it in the last 30 days
+//   3. rating count, IGDB hypes, average rating
+// Recent activity only breaks ties, so a newly logged game never passes one
+// that more players have logged. This is an interim algorithm.
 export async function getTrendingGames(limit = 20) {
   const since = new Date(Date.now() - TRENDING_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 
-  const activity = await prisma.gameLog.groupBy({
-    by: ["gameId"],
-    where: { isPrivate: false, createdAt: { gte: since } },
-    _count: { gameId: true },
-  });
-  const players = new Map(activity.map((a) => [a.gameId, a._count.gameId]));
+  const countPlayers = async (createdAt?: { gte: Date }) => {
+    const rows = await prisma.gameLog.groupBy({
+      by: ["gameId"],
+      where: { isPrivate: false, createdAt },
+      _count: { gameId: true },
+    });
+    return new Map(rows.map((r) => [r.gameId, r._count.gameId]));
+  };
+  const [total, recent] = await Promise.all([countPlayers(), countPlayers({ gte: since })]);
 
-  const active = await prisma.game.findMany({
-    where: { id: { in: [...players.keys()] } },
-    orderBy: allTimeOrder,
+  // Rank on a few columns first, then load card data for the winners only
+  const candidates = await prisma.game.findMany({
+    where: { OR: [{ id: { in: [...total.keys()] } }, { ratingCount: { gte: 1 } }] },
+    select: { id: true, ratingCount: true, hypes: true, avgRating: true },
+  });
+  const topIds = candidates
+    .sort(
+      (a, b) =>
+        (total.get(b.id) ?? 0) - (total.get(a.id) ?? 0) ||
+        (recent.get(b.id) ?? 0) - (recent.get(a.id) ?? 0) ||
+        b.ratingCount - a.ratingCount ||
+        (b.hypes ?? 0) - (a.hypes ?? 0) ||
+        (b.avgRating ?? 0) - (a.avgRating ?? 0) ||
+        a.id.localeCompare(b.id)
+    )
+    .slice(0, limit)
+    .map((g) => g.id);
+
+  const games = await prisma.game.findMany({
+    where: { id: { in: topIds } },
     include: gameCardInclude,
   });
-  // Stable sort: games with equal activity keep their all-time order
-  active.sort((a, b) => players.get(b.id)! - players.get(a.id)!);
-
-  if (active.length >= limit) return active.slice(0, limit);
-
-  const fill = await prisma.game.findMany({
-    where: { ratingCount: { gte: 1 }, id: { notIn: [...players.keys()] } },
-    orderBy: allTimeOrder,
-    take: limit - active.length,
-    include: gameCardInclude,
-  });
-
-  return [...active, ...fill];
+  return games.sort((a, b) => topIds.indexOf(a.id) - topIds.indexOf(b.id));
 }
 
 // Get recently logged games (for the home page / discovery)
