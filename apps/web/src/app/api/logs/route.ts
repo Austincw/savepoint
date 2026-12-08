@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
       isNew = true;
     }
 
-    if (platformIds && platformIds.length > 0) {
+    if (platformIds) {
       await prisma.gameLogPlatform.deleteMany({ where: { gameLogId: logId } });
       await prisma.gameLogPlatform.createMany({
         data: platformIds.map((platformId) => ({ gameLogId: logId, platformId })),

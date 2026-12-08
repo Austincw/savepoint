@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { StarRatingInput } from "@/components/rating/star-rating-input";
 import { logGame } from "@/server/actions/log-game";
 import { createReview } from "@/server/actions/post-review";
+import { LOG_PLATFORMS } from "@/lib/game-filters";
 
 // ---- Types ----
 
@@ -82,19 +83,6 @@ const STATUS_OPTIONS = [
 
 type StatusValue = (typeof STATUS_OPTIONS)[number]["value"];
 
-// ---- Platform options ----
-
-const PLATFORM_OPTIONS = [
-  { id: 6, label: "PC / Steam", slug: "win" },
-  { id: 49, label: "Xbox Series X|S", slug: "series-x" },
-  { id: 48, label: "Xbox One", slug: "xboxone" },
-  { id: 167, label: "PlayStation 5", slug: "ps5" },
-  { id: 48, label: "PlayStation 4", slug: "ps4" },
-  { id: 130, label: "Nintendo Switch", slug: "switch" },
-  { id: 41, label: "iOS", slug: "ios" },
-  { id: 34, label: "Android", slug: "android" },
-] as const;
-
 // ---- Component ----
 
 export function LogModal({ game, existingLog, existingReview, trigger }: LogModalProps) {
@@ -117,7 +105,10 @@ export function LogModal({ game, existingLog, existingReview, trigger }: LogModa
       ? (existingLog.playtimeMinutes % 60).toString()
       : ""
   );
-  const [selectedPlatforms, setSelectedPlatforms] = useState<number[]>(existingLog?.platformIds ?? []);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<number[]>(
+    // Only IDs with a button, so what is highlighted is exactly what gets saved
+    () => existingLog?.platformIds.filter((id) => LOG_PLATFORMS.some((p) => p.id === id)) ?? []
+  );
   const [showReview, setShowReview] = useState(!!existingReview);
   const [reviewText, setReviewText] = useState(existingReview?.body ?? "");
   const [isPrivate, setIsPrivate] = useState(existingLog?.isPrivate ?? false);
@@ -145,7 +136,7 @@ export function LogModal({ game, existingLog, existingReview, trigger }: LogModa
         rating: rating ?? undefined,
         playtimeMinutes: totalPlaytimeMinutes() ?? undefined,
         isPrivate,
-        platformIds: selectedPlatforms.length > 0 ? selectedPlatforms : undefined,
+        platformIds: selectedPlatforms,
       });
 
       if (!logResult.success) {
@@ -300,11 +291,11 @@ export function LogModal({ game, existingLog, existingReview, trigger }: LogModa
           <div className="flex flex-col gap-2">
             <Label className="text-sm font-medium">Platform played on</Label>
             <div className="flex flex-wrap gap-2">
-              {PLATFORM_OPTIONS.map((platform) => {
+              {LOG_PLATFORMS.map((platform) => {
                 const selected = selectedPlatforms.includes(platform.id);
                 return (
                   <button
-                    key={platform.slug}
+                    key={platform.id}
                     type="button"
                     onClick={() => togglePlatform(platform.id)}
                     className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-all ${

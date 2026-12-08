@@ -27,9 +27,9 @@ export interface GameCardProps {
 }
 
 const sizeMap = {
-  sm: { imageWidth: 120, imageHeight: 160, titleClass: "text-xs", badgeLimit: 2 },
-  md: { imageWidth: 160, imageHeight: 213, titleClass: "text-sm", badgeLimit: 3 },
-  lg: { imageWidth: 200, imageHeight: 267, titleClass: "text-base", badgeLimit: 4 },
+  sm: { imageWidth: 120, imageHeight: 160, titleClass: "text-xs" },
+  md: { imageWidth: 160, imageHeight: 213, titleClass: "text-sm" },
+  lg: { imageWidth: 200, imageHeight: 267, titleClass: "text-base" },
 } as const;
 
 function releaseYear(date: Date | null): string | null {
@@ -38,13 +38,11 @@ function releaseYear(date: Date | null): string | null {
 }
 
 export function GameCard({ game, size = "md", className = "" }: GameCardProps) {
-  const { imageWidth, imageHeight, titleClass, badgeLimit } = sizeMap[size];
+  const { imageWidth, imageHeight, titleClass } = sizeMap[size];
   const year = releaseYear(game.releaseDate);
 
-  // Pick the most recognizable platform abbreviations (limit to avoid overflow)
-  const platformLabels = (game.platforms ?? [])
-    .slice(0, badgeLimit)
-    .map((p) => p.platform.abbreviation ?? p.platform.name);
+  // Badges wrap, so every platform passed in is shown
+  const platformLabels = (game.platforms ?? []).map((p) => p.platform.abbreviation ?? p.platform.name);
 
   return (
     <Link

@@ -91,7 +91,6 @@ export const getListById = cache(async (listId: string) => {
               ratingCount: true,
               platforms: {
                 include: { platform: { select: { name: true, abbreviation: true, slug: true } } },
-                take: 3,
               },
             },
           },
