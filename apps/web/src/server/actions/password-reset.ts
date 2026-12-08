@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAppUrl } from "@/lib/app-url";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { createPasswordResetToken, resetPassword } from "@/lib/password-reset";
+import { isPasswordResetAvailable } from "@/lib/password-reset-availability";
 import { checkRateLimit, getClientIp } from "@/lib/ratelimit";
 
 type Result = { success: true } | { success: false; error: string };
@@ -19,6 +20,8 @@ const resetSchema = z.object({
 });
 
 export async function requestPasswordReset(input: { email: string }): Promise<Result> {
+  if (!isPasswordResetAvailable()) return { success: false, error: "Password reset is not available yet." };
+
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Enter a valid email address." };
   const { email } = parsed.data;

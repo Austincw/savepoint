@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { AuthShell } from "@/components/auth-shell";
+import { isPasswordResetAvailable } from "@/lib/password-reset-availability";
 import { ResetPasswordForm } from "./reset-password-form";
 
 export const metadata: Metadata = {
@@ -13,6 +15,7 @@ interface ResetPasswordPageProps {
 }
 
 export default async function ResetPasswordPage({ searchParams }: ResetPasswordPageProps) {
+  if (!isPasswordResetAvailable()) notFound();
   const { token } = await searchParams;
 
   return (

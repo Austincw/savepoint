@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LoginForm } from "./login-form";
+import { isPasswordResetAvailable } from "@/lib/password-reset-availability";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -20,7 +21,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <LoginForm />
+        <LoginForm showForgotPassword={isPasswordResetAvailable()} />
 
         <p className="text-center text-sm text-muted-foreground">
           Don&apos;t have an account?{" "}

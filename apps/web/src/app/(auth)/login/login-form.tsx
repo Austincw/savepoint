@@ -50,7 +50,7 @@ function TwitchIcon() {
   );
 }
 
-export function LoginForm() {
+export function LoginForm({ showForgotPassword }: { showForgotPassword: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -145,12 +145,14 @@ export function LoginForm() {
         <div className="space-y-1">
           <div className="flex items-center justify-between">
             <Label htmlFor="password">Password</Label>
-            <Link
-              href="/forgot-password"
-              className="text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
-            >
-              Forgot password?
-            </Link>
+            {showForgotPassword && (
+              <Link
+                href="/forgot-password"
+                className="text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+              >
+                Forgot password?
+              </Link>
+            )}
           </div>
           <Input
             id="password"
