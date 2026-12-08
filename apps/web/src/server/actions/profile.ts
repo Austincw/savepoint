@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@/lib/auth";
+import { refreshGameRatingStats } from "@/server/igdb/sync";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { invalidateUser } from "@/lib/cache";
@@ -28,36 +29,9 @@ export async function deleteAccount(): Promise<ActionResult<void>> {
     //    UserAchievement, Session, Account, MobileRefreshToken.
     await prisma.user.delete({ where: { id: userId } });
 
-    // 3. Recalculate avgRating + ratingCount + ratingHistogram for
-    //    every game the user had rated (their GameLog rows are now gone).
-    if (affectedGameIds.length > 0) {
-      await Promise.all(
-        affectedGameIds.map(async (gameId) => {
-          const remaining = await prisma.gameLog.findMany({
-            where: { gameId, rating: { not: null } },
-            select: { rating: true },
-          });
-          const ratings = remaining.map((l) => l.rating as number);
-          const avg =
-            ratings.length > 0
-              ? ratings.reduce((sum, r) => sum + r, 0) / ratings.length
-              : 0;
-          const histogram: Record<string, number> = {};
-          ratings.forEach((r) => {
-            const key = r.toFixed(1);
-            histogram[key] = (histogram[key] ?? 0) + 1;
-          });
-          await prisma.game.update({
-            where: { id: gameId },
-            data: {
-              avgRating: avg,
-              ratingCount: ratings.length,
-              ratingHistogram: ratings.length > 0 ? histogram : undefined,
-            },
-          });
-        })
-      );
-    }
+    // 3. Recalculate rating stats for every game the user had rated
+    //    (their GameLog rows are now gone)
+    await Promise.all(affectedGameIds.map(refreshGameRatingStats));
 
     return { success: true, data: undefined };
   } catch (error) {
