@@ -42,12 +42,15 @@ export async function signAccessToken(payload: MobileTokenPayload): Promise<stri
 }
 
 // Issues a new raw refresh token and stores its SHA-256 hash in the DB
-export async function issueRefreshToken(userId: string): Promise<string> {
+export async function issueRefreshToken(
+  userId: string,
+  db: Pick<typeof prisma, "mobileRefreshToken"> = prisma
+): Promise<string> {
   const raw = randomBytes(40).toString("hex");
   const tokenHash = createHash("sha256").update(raw).digest("hex");
   const expiresAt = new Date(Date.now() + REFRESH_TTL_SECONDS * 1000);
 
-  await prisma.mobileRefreshToken.create({
+  await db.mobileRefreshToken.create({
     data: { userId, tokenHash, expiresAt },
   });
 
@@ -55,10 +58,13 @@ export async function issueRefreshToken(userId: string): Promise<string> {
 }
 
 // Issues both tokens at once for convenience at login
-export async function issueMobileTokens(payload: MobileTokenPayload): Promise<MobileAuthTokens> {
+export async function issueMobileTokens(
+  payload: MobileTokenPayload,
+  db?: Pick<typeof prisma, "mobileRefreshToken">
+): Promise<MobileAuthTokens> {
   const [accessToken, refreshToken] = await Promise.all([
     signAccessToken(payload),
-    issueRefreshToken(payload.id),
+    issueRefreshToken(payload.id, db),
   ]);
   return {
     accessToken,
@@ -74,31 +80,35 @@ export async function rotateRefreshToken(
 ): Promise<(MobileAuthTokens & { user: MobileTokenPayload }) | null> {
   const tokenHash = createHash("sha256").update(raw).digest("hex");
 
-  const stored = await prisma.mobileRefreshToken.findUnique({ where: { tokenHash } });
-  if (!stored || stored.expiresAt < new Date()) {
-    // Expired token — clean up if it exists
-    if (stored) await prisma.mobileRefreshToken.delete({ where: { tokenHash } });
-    return null;
-  }
+  return prisma.$transaction(async (tx) => {
+    const stored = await tx.mobileRefreshToken.findUnique({ where: { tokenHash } });
+    if (!stored) return null;
 
-  const user = await prisma.user.findUnique({
-    where: { id: stored.userId },
-    select: { id: true, email: true, username: true, displayName: true, name: true },
+    // Lock the user row. A password reset updates this row before deleting refresh
+    // tokens, so the two cannot interleave and leave a new token behind.
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${stored.userId} FOR UPDATE`;
+
+    // Gone if a reset or another rotation got there first
+    const { count } = await tx.mobileRefreshToken.deleteMany({ where: { tokenHash } });
+    if (count !== 1 || stored.expiresAt < new Date()) return null;
+
+    const user = await tx.user.findUnique({
+      where: { id: stored.userId },
+      select: { id: true, email: true, username: true, displayName: true, name: true },
+    });
+    if (!user || !user.email) return null;
+
+    const payload: MobileTokenPayload = {
+      id: user.id,
+      email: user.email,
+      username: user.username ?? null,
+      displayName: user.displayName ?? user.name ?? null,
+    };
+
+    const tokens = await issueMobileTokens(payload, tx);
+
+    return { ...tokens, user: payload };
   });
-  if (!user || !user.email) return null;
-
-  const payload: MobileTokenPayload = {
-    id: user.id,
-    email: user.email,
-    username: user.username ?? null,
-    displayName: user.displayName ?? user.name ?? null,
-  };
-
-  // Delete old token, issue new pair
-  await prisma.mobileRefreshToken.delete({ where: { tokenHash } });
-  const tokens = await issueMobileTokens(payload);
-
-  return { ...tokens, user: payload };
 }
 
 // Revokes all refresh tokens for a user (logout)

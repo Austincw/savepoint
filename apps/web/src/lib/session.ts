@@ -42,8 +42,9 @@ export async function getSessionUser(req?: NextRequest): Promise<SessionUser | n
 
     if (!payload.id || typeof payload.id !== "string") return null;
     if (!payload.email || typeof payload.email !== "string") return null;
-    // iat is in whole seconds, so round up to avoid rejecting a login made just after a reset
-    if (await isSessionRevoked(payload.id, ((payload.iat ?? 0) + 1) * 1000 - 1)) return null;
+    // iat is in whole seconds. Rounding down means a token from the same second as a
+    // reset is rejected, even if it was issued just after.
+    if (await isSessionRevoked(payload.id, (payload.iat ?? 0) * 1000)) return null;
 
     return {
       id: payload.id,
