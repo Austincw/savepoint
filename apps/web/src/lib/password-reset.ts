@@ -59,6 +59,9 @@ export async function resetPassword(rawToken: string, newPassword: string): Prom
     if (count !== 1) return false;
 
     const userId = found.identifier.slice(IDENTIFIER_PREFIX.length);
+    // Wait for any in-progress token refresh before taking the timestamp, so every
+    // token it issued is older than passwordChangedAt
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR UPDATE`;
     await tx.user.update({
       where: { id: userId },
       data: { passwordHash, passwordChangedAt: new Date() },

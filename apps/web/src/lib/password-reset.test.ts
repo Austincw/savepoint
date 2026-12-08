@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => {
     verificationToken: { findFirst: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
     mobileRefreshToken: { deleteMany: vi.fn() },
     $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
   };
   return { prisma };
 });
@@ -66,6 +67,22 @@ describe("resetPassword", () => {
 
     expect(await resetPassword("raw", "new-password")).toBe(false);
     expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("takes the timestamp only after locking the user", async () => {
+    prisma.verificationToken.findFirst.mockResolvedValue(found);
+    prisma.verificationToken.deleteMany.mockResolvedValue({ count: 1 });
+    let lockedAt = 0;
+    prisma.$queryRaw.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 20)); // another transaction holds the lock
+      lockedAt = Date.now();
+    });
+
+    await resetPassword("raw", "new-password");
+
+    const { data } = prisma.user.update.mock.calls[0][0];
+    expect(data.passwordChangedAt.getTime()).toBeGreaterThanOrEqual(lockedAt);
+    expect(lockedAt).toBeGreaterThan(0);
   });
 
   it("sets the password and revokes mobile refresh tokens", async () => {
