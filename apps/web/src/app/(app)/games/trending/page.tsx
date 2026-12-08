@@ -120,11 +120,17 @@ export default async function TrendingPage() {
         <section id="trending" className="mb-14 scroll-mt-20">
           <h1 className="text-2xl font-bold flex items-center gap-2 mb-2">
             <TrendingUpIcon className="size-6 text-primary" />
-            Trending now
+            Trending across gaming
           </h1>
-          <p className="text-muted-foreground text-sm mb-8">
-            The hottest games based on recent releases and community hype.
+          <p className="text-muted-foreground text-sm mb-2">
+            The hottest games across the wider gaming world, based on recent releases and hype.
           </p>
+          <Link
+            href="/games/trending/community"
+            className="inline-block text-sm text-primary hover:underline mb-8"
+          >
+            See what&apos;s trending on Savepoint →
+          </Link>
 
           <div className="flex flex-wrap gap-5">
             {trendingGames.map((game) => (

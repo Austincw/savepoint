@@ -355,6 +355,16 @@ export async function updateGameRatingStats(gameId: string): Promise<void> {
   });
 }
 
+// For use right after a log or review is saved, so the new average shows at once.
+// A failure here is logged rather than thrown: the user's save already succeeded.
+export async function refreshGameRatingStats(gameId: string): Promise<void> {
+  try {
+    await updateGameRatingStats(gameId);
+  } catch (err) {
+    console.error(`[Ratings] Failed to update stats for game ${gameId}:`, err);
+  }
+}
+
 // ---- Search helpers ----
 
 // Multi-source game search: IGDB first → local DB text fallback

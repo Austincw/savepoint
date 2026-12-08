@@ -263,7 +263,7 @@ function GamingNewsSidebar({
           >
             <TrendingUpIcon className="size-4 text-primary" />
             <h2 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
-              Trending now
+              Trending across gaming
             </h2>
           </Link>
           <div className="space-y-0.5">

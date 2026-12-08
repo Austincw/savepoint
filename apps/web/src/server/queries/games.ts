@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { compareTrending, RECENT_WINDOW_DAYS } from "@/lib/trending-rank";
 import { cache } from "react";
 
 // ============================================================
@@ -108,16 +109,44 @@ export async function getGameReviews(
   });
 }
 
-// Get trending games (cached in Redis separately, but this is the DB fallback)
+// Trending on Savepoint. This gathers the numbers; the ranking rules live in
+// lib/trending-rank.ts.
 export async function getTrendingGames(limit = 20) {
-  return prisma.game.findMany({
-    where: {
-      ratingCount: { gte: 1 },
-    },
-    orderBy: [{ ratingCount: "desc" }, { hypes: "desc" }, { avgRating: "desc" }],
-    take: limit,
+  const since = new Date(Date.now() - RECENT_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+
+  const countPlayers = async (createdAt?: { gte: Date }) => {
+    const rows = await prisma.gameLog.groupBy({
+      by: ["gameId"],
+      where: { isPrivate: false, createdAt },
+      _count: { gameId: true },
+    });
+    return new Map(rows.map((r) => [r.gameId, r._count.gameId]));
+  };
+  const [total, recent] = await Promise.all([countPlayers(), countPlayers({ gte: since })]);
+
+  // Rank on a few columns first, then load card data for the winners only
+  const candidates = await prisma.game.findMany({
+    where: { OR: [{ id: { in: [...total.keys()] } }, { ratingCount: { gte: 1 } }] },
+    select: { id: true, ratingCount: true, hypes: true, avgRating: true },
+  });
+  const topIds = candidates
+    .map((g) => ({
+      id: g.id,
+      totalPlayers: total.get(g.id) ?? 0,
+      recentPlayers: recent.get(g.id) ?? 0,
+      ratingCount: g.ratingCount,
+      hypes: g.hypes ?? 0,
+      avgRating: g.avgRating ?? 0,
+    }))
+    .sort(compareTrending)
+    .slice(0, limit)
+    .map((g) => g.id);
+
+  const games = await prisma.game.findMany({
+    where: { id: { in: topIds } },
     include: gameCardInclude,
   });
+  return games.sort((a, b) => topIds.indexOf(a.id) - topIds.indexOf(b.id));
 }
 
 // Get recently logged games (for the home page / discovery)
