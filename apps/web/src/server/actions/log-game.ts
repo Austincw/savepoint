@@ -2,6 +2,7 @@
 
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { publicRatingChanged } from "@/lib/ratings";
 import { z } from "zod";
 import { recordActivity } from "@/server/queries/feed";
 import { enqueueJob } from "@/server/jobs/queue";
@@ -63,7 +64,7 @@ export async function logGame(
     // Check if a log already exists
     const existing = await prisma.gameLog.findUnique({
       where: { userId_gameId: { userId, gameId } },
-      select: { id: true, status: true, rating: true },
+      select: { id: true, status: true, rating: true, isPrivate: true },
     });
 
     let logId: string;
@@ -119,8 +120,8 @@ export async function logGame(
     }
 
     // If rating changed, enqueue a background job to update denormalized stats
-    const ratingChanged = existing?.rating !== (rating ?? null);
-    if (ratingChanged && !isPrivate) {
+    const ratingChanged = publicRatingChanged(existing, { rating, isPrivate });
+    if (ratingChanged) {
       await enqueueJob({
         type: "update-game-ratings",
         payload: { gameId },

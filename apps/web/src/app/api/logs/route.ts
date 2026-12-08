@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
 import { prisma } from "@/lib/prisma";
+import { publicRatingChanged } from "@/lib/ratings";
 import { recordActivity } from "@/server/queries/feed";
 import { enqueueJob } from "@/server/jobs/queue";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
   try {
     const existing = await prisma.gameLog.findUnique({
       where: { userId_gameId: { userId, gameId } },
-      select: { id: true, status: true, rating: true },
+      select: { id: true, status: true, rating: true, isPrivate: true },
     });
 
     let logId: string;
@@ -109,8 +110,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const ratingChanged = existing?.rating !== (rating ?? null);
-    if (ratingChanged && !isPrivate) {
+    const ratingChanged = publicRatingChanged(existing, { rating, isPrivate });
+    if (ratingChanged) {
       await enqueueJob({ type: "update-game-ratings", payload: { gameId } });
     }
 
