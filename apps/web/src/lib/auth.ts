@@ -100,6 +100,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.id = token.id as string;
         session.user.username = (token.username as string | null) ?? null;
         session.user.displayName = (token.displayName as string | null) ?? null;
+        session.signedInAt = (token.signedInAt as number | undefined) ?? 0;
       }
       return session;
     },
@@ -120,6 +121,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 // ============================================================
 declare module "next-auth" {
   interface Session {
+    signedInAt: number; // ms; 0 if unknown
     user: {
       id: string;
       email: string;
