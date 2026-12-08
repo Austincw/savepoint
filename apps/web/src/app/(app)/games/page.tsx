@@ -196,10 +196,10 @@ export default async function GamesPage({ searchParams }: GamesPageProps) {
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-xl font-semibold flex items-center gap-2">
                   <TrendingUpIcon className="size-5 text-primary" />
-                  Trending games
+                  Trending on Savepoint
                 </h2>
                 <Link
-                  href="/games/trending"
+                  href="/games/trending/community"
                   className="text-sm text-muted-foreground hover:text-primary transition-colors"
                 >
                   View all →

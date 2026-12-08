@@ -44,9 +44,10 @@ const SECTIONS = [
     url: "/games/trending",
     summary: "Discover what's hot right now and what's on the horizon.",
     bullets: [
-      "Trending games are sourced from IGDB based on recent hype and activity",
+      "Trending across gaming is sourced from IGDB based on recent releases and hype",
+      "Trending on Savepoint (View all on the Games page) shows what the Savepoint community is rating",
       "Coming Soon shows the most anticipated upcoming releases with their expected dates",
-      "Data refreshes hourly — check back often for the latest",
+      "IGDB data refreshes hourly — check back often for the latest",
     ],
   },
   {
