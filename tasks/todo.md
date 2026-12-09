@@ -33,17 +33,17 @@ Legend: S = 1-2 files, M = 3-5 files. Verify with (from apps/web):
   - Acceptance: Zod body, auth, `writes` limiter + 20/hour cap, review visibility, parent validation, 201 with comment; notifications `REVIEW_COMMENTED` / `COMMENT_REPLIED` (never self, never duplicated to the review author).
   - Verify: route tests incl. notification matrix and rate-limit rejection.
   - Files: `app/api/reviews/[id]/comments/route.ts` (+test), `server/queries/comments.ts`
-- [ ] **T7 (S): Delete API**: `DELETE /api/comments/:id`
+- [x] **T7 (S): Delete API**: `DELETE /api/comments/:id`
   - Acceptance: author only (404 otherwise), soft delete, idempotent, body not returned afterward.
   - Verify: route tests (author/other/signed-out/already deleted).
   - Files: `app/api/comments/[id]/route.ts` (+test)
-- [ ] **T8 (M): Vote API**: `PUT /api/comments/:id/vote`
+- [x] **T8 (M): Vote API**: `PUT /api/comments/:id/vote`
   - Acceptance: `{value: -1|0|1}`; `-1` rejected unless downvote flag on; self-vote 403; upsert vote and update `score` in one transaction; `COMMENT_LIKED` only on first upvote per voter/comment; visibility rules apply.
   - Verify: route tests; score == sum(votes) property test over random vote sequences.
   - Files: `app/api/comments/[id]/vote/route.ts` (+test), `lib/comments.ts`
 
 ### Checkpoint B
-- [ ] Full API covered by tests; manual API pass on dev; lint/typecheck/build green. Review with you.
+- [x] Full API covered by tests (252 total); create/reply/read/cascade and vote/concurrency verified against the dev database; lint/typecheck/build green. (2026-12-09, awaiting user go-ahead for Phase 3)
 
 ## Phase 3: UI
 - [ ] **T9 (M): Thread UI (read-only)** on the review page
