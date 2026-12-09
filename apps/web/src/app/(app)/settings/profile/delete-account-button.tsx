@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { toast } from "sonner";
 import { deleteAccount } from "@/server/actions/profile";
@@ -17,6 +18,7 @@ import {
 import { Loader2Icon, TriangleAlertIcon } from "lucide-react";
 
 export function DeleteAccountButton() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -28,7 +30,11 @@ export function DeleteAccountButton() {
         return;
       }
       toast.success("Account deleted.");
-      await signOut({ callbackUrl: "/" });
+      // redirect:false + a relative navigation keeps the user on the current host
+      // (callbackUrl would be resolved against AUTH_URL, which may be another site).
+      await signOut({ redirect: false });
+      router.push("/");
+      router.refresh();
     });
   }
 
