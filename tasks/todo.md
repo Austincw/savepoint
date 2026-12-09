@@ -4,11 +4,11 @@ Legend: S = 1-2 files, M = 3-5 files. Verify with (from apps/web):
 `pnpm exec vitest run <file>`, `pnpm exec tsc --noEmit`, `pnpm exec eslint`, `pnpm exec next build`.
 
 ## Phase 1: Foundation
-- [ ] **T1 (M): Review page + fix like-notification type**
+- [x] **T1 (M): Review page + fix like-notification type**
   - Acceptance: `/reviews/[id]` renders the review (author, rating, text, game link, like button) for public reviews; 404 for deleted, and for private unless viewer is the author; `ReviewCard`'s "N comments" links to it; `api/reviews/[id]/like` sends `REVIEW_LIKED`.
   - Verify: route test asserts type `REVIEW_LIKED`; visibility test for the page query; manual: open a notification link.
   - Files: `app/(app)/reviews/[id]/page.tsx`, `server/queries/reviews.ts`, `components/review/review-card.tsx`, `app/api/reviews/[id]/like/route.ts` (+test)
-- [ ] **T2 (S): Feature flags**
+- [x] **T2 (S): Feature flags**
   - Acceptance: `lib/feature-flags.ts` exports `commentsEnabled()` and `commentDownvotesEnabled()`; env `COMMENTS_ENABLED`/`COMMENT_DOWNVOTES_ENABLED` override; default on when `VERCEL_ENV !== "production"`, off in production.
   - Verify: unit tests for the default matrix (production/preview/local x env set/unset).
   - Files: `lib/feature-flags.ts` (+test), `.env.example`

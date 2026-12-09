@@ -144,9 +144,12 @@ export function ReviewCard({
         />
 
         {review._count.comments > 0 && (
-          <span className="text-xs text-muted-foreground">
+          <Link
+            href={`/reviews/${review.id}`}
+            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
             {review._count.comments} comment{review._count.comments !== 1 ? "s" : ""}
-          </span>
+          </Link>
         )}
       </div>
     </article>
