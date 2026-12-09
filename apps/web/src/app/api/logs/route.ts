@@ -4,7 +4,7 @@ import { withRateLimit } from "@/lib/ratelimit";
 import { refreshGameRatingStats } from "@/server/igdb/sync";
 import { prisma } from "@/lib/prisma";
 import { publicRatingChanged } from "@/lib/ratings";
-import { recordActivity } from "@/server/queries/feed";
+import { recordActivity, invalidateAuthorFeeds } from "@/server/queries/feed";
 import { syncReviewRating } from "@/server/reviews/save-review";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import { z } from "zod";
@@ -119,7 +119,9 @@ export async function POST(req: NextRequest) {
       await refreshGameRatingStats(gameId);
     }
 
-    if (!isPrivate) {
+    if (isPrivate) {
+      await invalidateAuthorFeeds(userId);
+    } else {
       await recordActivity({
         userId,
         type: isNew ? "LOG_GAME" : "UPDATE_STATUS",
@@ -171,6 +173,7 @@ export async function DELETE(req: NextRequest) {
 
     await prisma.gameLog.delete({ where: { id: logId } });
     await syncReviewRating(user.id, log.gameId, { rating: null, isPrivate: false });
+    await invalidateAuthorFeeds(user.id);
 
     await refreshGameRatingStats(log.gameId);
 

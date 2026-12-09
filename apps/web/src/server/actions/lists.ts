@@ -6,6 +6,7 @@ import { z } from "zod";
 import { recordActivity } from "@/server/queries/feed";
 import { enqueueJob } from "@/server/jobs/queue";
 import { invalidateUser } from "@/lib/cache";
+import { invalidateAuthorFeeds } from "@/server/queries/feed";
 import type { ActionResult } from "./log-game";
 import type { ListType } from "@/lib/db";
 
@@ -95,6 +96,7 @@ export async function updateList(
       },
     });
 
+    if (parsed.data.isPublic === false) await invalidateAuthorFeeds(session.user.id);
     if (session.user.username) invalidateUser(session.user.username);
     return { success: true, data: undefined };
   } catch (error) {
@@ -119,6 +121,7 @@ export async function deleteList(listId: string): Promise<ActionResult> {
 
   try {
     await prisma.gameList.delete({ where: { id: listId } });
+    await invalidateAuthorFeeds(session.user.id);
     if (session.user.username) invalidateUser(session.user.username);
     return { success: true, data: undefined };
   } catch (error) {

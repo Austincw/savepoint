@@ -127,8 +127,12 @@ async function queryFeedPage(
   // follows don't flood the feed with old history.
   const followConditions: Prisma.ActivityWhereInput[] = followRecords.map((f) => ({
     userId: f.followingId,
-    // Other people's private or deleted reviews never reach your feed
-    OR: [{ reviewId: null }, { review: { is: { isPrivate: false, deletedAt: null } } }],
+    // Other people's private or deleted reviews, private logs and private lists never reach your feed
+    AND: [
+      { OR: [{ reviewId: null }, { review: { is: { isPrivate: false, deletedAt: null } } }] },
+      { OR: [{ gameLogId: null }, { gameLog: { is: { isPrivate: false } } }] },
+      { OR: [{ listId: null }, { list: { is: { isPublic: true } } }] },
+    ],
     createdAt: {
       gte: f.createdAt,
       ...(cursor ? { lt: cursor } : {}),

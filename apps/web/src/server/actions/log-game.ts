@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { publicRatingChanged } from "@/lib/ratings";
 import { syncReviewRating } from "@/server/reviews/save-review";
 import { z } from "zod";
-import { recordActivity } from "@/server/queries/feed";
+import { recordActivity, invalidateAuthorFeeds } from "@/server/queries/feed";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import type { CompletionStatus } from "@/lib/db";
 
@@ -130,7 +130,10 @@ export async function logGame(
     }
 
     // Record activity (only for non-private logs)
-    if (!isPrivate) {
+    if (isPrivate) {
+      // Followers' cached feeds may still hold this log's earlier activity
+      await invalidateAuthorFeeds(userId);
+    } else {
       await recordActivity({
         userId,
         type: isNew ? "LOG_GAME" : "UPDATE_STATUS",
