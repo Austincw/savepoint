@@ -16,13 +16,13 @@ Legend: S = 1-2 files, M = 3-5 files. Verify with (from apps/web):
   - Acceptance: `Comment.parentId` (self relation), `Comment.score`, `CommentVote` replaces `CommentLike`, enum value `COMMENT_REPLIED`; indexes `[reviewId, parentId, createdAt]`; migration fails loudly if `CommentLike` has rows; applied to dev DB; client regenerated.
   - Verify: `prisma migrate deploy` on dev; `tsc` clean; build passes. **Ask before prod.**
   - Files: `prisma/schema.prisma`, `prisma/migrations/<ts>_comment_threads_votes/migration.sql`
-- [ ] **T4 (M): Pure comment rules** (tests first)
+- [x] **T4 (M): Pure comment rules** (tests first)
   - Acceptance: `lib/comments.ts`: `parseCommentBody` (trim, 1-1000), `canViewComments` / `canComment` visibility matrix, `resolveParent` (reply-to-reply attaches to top-level parent), `shapeThread` ("[deleted]" kept only when it has replies; collapsed flag at score <= -5), `applyVote` (self-vote rejected, -1 rejected when flag off, returns score delta).
   - Verify: `vitest run src/lib/comments.test.ts`.
   - Files: `lib/comments.ts`, `lib/comments.test.ts`
 
 ### Checkpoint A
-- [ ] Tests, typecheck, lint, build green; review page works on dev; migration applied to dev only.
+- [x] Tests, typecheck, lint, build green; review page works on dev; migration applied to dev only. (2026-12-09, awaiting user go-ahead for Phase 2)
 
 ## Phase 2: API
 - [ ] **T5 (M): Read API**: `GET /api/reviews/:id/comments`, `GET /api/comments/:id/replies`
