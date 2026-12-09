@@ -1,9 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
-import { refreshGameRatingStats } from "@/server/igdb/sync";
-import { prisma } from "@/lib/prisma";
-import { recordActivity } from "@/server/queries/feed";
+import { saveReview } from "@/server/reviews/save-review";
+import { recordActivity, invalidateAuthorFeeds } from "@/server/queries/feed";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import { z } from "zod";
 
@@ -13,7 +12,6 @@ const reviewSchema = z.object({
   gameId: z.string().cuid(),
   gameSlug: z.string().min(1).max(150).trim(),
   body: z.string().min(1).max(10000).trim(),
-  rating: z.number().min(0.5).max(5).multipleOf(0.5).nullable().optional(),
   hasSpoilers: z.boolean().default(false),
   isPrivate: z.boolean().default(false),
 });
@@ -32,29 +30,16 @@ export async function POST(req: NextRequest) {
   const parsed = reviewSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Invalid input." }, { status: 422 });
 
-  const { gameId, gameSlug, body: reviewBody, rating, hasSpoilers, isPrivate } = parsed.data;
+  const { gameId, gameSlug, body: reviewBody, hasSpoilers, isPrivate } = parsed.data;
   const userId = user.id;
 
   try {
-    const review = await prisma.review.upsert({
-      where: { userId_gameId: { userId, gameId } },
-      create: { userId, gameId, body: reviewBody, rating: rating ?? null, hasSpoilers, isPrivate },
-      update: { body: reviewBody, rating: rating ?? null, hasSpoilers, isPrivate, updatedAt: new Date() },
-    });
+    const review = await saveReview({ userId, gameId, body: reviewBody, hasSpoilers, isPrivate });
 
-    if (rating != null) {
-      const existingLog = await prisma.gameLog.findUnique({
-        where: { userId_gameId: { userId, gameId } },
-        select: { id: true },
-      });
-      if (existingLog) {
-        await prisma.gameLog.update({ where: { id: existingLog.id }, data: { rating } });
-      }
-      await refreshGameRatingStats(gameId);
-    }
-
-    if (!isPrivate) {
-      await recordActivity({ userId, type: "POST_REVIEW", gameId, reviewId: review.id, metadata: { rating: rating ?? null } });
+    if (isPrivate) {
+      await invalidateAuthorFeeds(userId);
+    } else {
+      await recordActivity({ userId, type: "POST_REVIEW", gameId, reviewId: review.id, metadata: { hasSpoilers }, bump: review.isNew });
     }
 
     if (user.username) invalidateUser(user.username);

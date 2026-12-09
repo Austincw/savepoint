@@ -18,6 +18,7 @@ const NOTIFICATION_ICONS: Record<string, string> = {
   NEW_FOLLOWER: "👤",
   REVIEW_LIKED: "❤️",
   REVIEW_COMMENTED: "💬",
+  COMMENT_REPLIED: "↩️",
   LIST_LIKED: "♥",
   COMMENT_LIKED: "👍",
   MENTIONED: "🔔",

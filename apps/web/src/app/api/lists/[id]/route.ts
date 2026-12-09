@@ -4,6 +4,7 @@ import { withRateLimit } from "@/lib/ratelimit";
 import { prisma } from "@/lib/prisma";
 import { getListById } from "@/server/queries/lists";
 import { invalidateUser } from "@/lib/cache";
+import { invalidateAuthorFeeds } from "@/server/queries/feed";
 import { z } from "zod";
 import type { ListType } from "@/lib/db";
 
@@ -61,6 +62,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     data: { ...parsed.data, type: parsed.data.type as ListType | undefined, updatedAt: new Date() },
   });
 
+  if (parsed.data.isPublic === false) await invalidateAuthorFeeds(user.id);
   if (user.username) invalidateUser(user.username);
   return NextResponse.json({ success: true });
 }
@@ -79,6 +81,7 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
   if (!list || list.userId !== user.id) return NextResponse.json({ error: "List not found." }, { status: 404 });
 
   await prisma.gameList.delete({ where: { id } });
+  await invalidateAuthorFeeds(user.id);
   if (user.username) invalidateUser(user.username);
   return NextResponse.json({ success: true });
 }

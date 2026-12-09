@@ -109,6 +109,10 @@ export async function getFeedPage(
   return buildPaginatedResult(activities, limit);
 }
 
+const LOG_TYPES: ActivityType[] = ["LOG_GAME", "UPDATE_STATUS"];
+const LIST_TYPES: ActivityType[] = ["CREATE_LIST", "ADD_TO_LIST", "LIKE_LIST"];
+const REVIEW_TYPES: ActivityType[] = ["POST_REVIEW", "LIKE_REVIEW"];
+
 async function queryFeedPage(
   userId: string,
   followRecords: { followingId: string; createdAt: Date }[],
@@ -118,6 +122,12 @@ async function queryFeedPage(
   // Own activity — no follow-date restriction, just cursor pagination
   const ownCondition: Prisma.ActivityWhereInput = {
     userId,
+    // Your own private items show; ones that were deleted don't
+    AND: [
+      { OR: [{ type: { notIn: LOG_TYPES } }, { gameLog: { isNot: null } }] },
+      { OR: [{ type: { notIn: LIST_TYPES } }, { list: { isNot: null } }] },
+      { OR: [{ type: { notIn: REVIEW_TYPES } }, { review: { is: { deletedAt: null } } }] },
+    ],
     ...(cursor ? { createdAt: { lt: cursor } } : {}),
   };
 
@@ -125,6 +135,13 @@ async function queryFeedPage(
   // follows don't flood the feed with old history.
   const followConditions: Prisma.ActivityWhereInput[] = followRecords.map((f) => ({
     userId: f.followingId,
+    // Fail closed: an activity about a log, list or review is shown only while that thing
+    // still exists and is public (deleting it nulls the link, which must NOT mean "visible")
+    AND: [
+      { OR: [{ type: { notIn: LOG_TYPES } }, { gameLog: { is: { isPrivate: false } } }] },
+      { OR: [{ type: { notIn: LIST_TYPES } }, { list: { is: { isPublic: true } } }] },
+      { OR: [{ type: { notIn: REVIEW_TYPES } }, { review: { is: { isPrivate: false, deletedAt: null } } }] },
+    ],
     createdAt: {
       gte: f.createdAt,
       ...(cursor ? { lt: cursor } : {}),
@@ -144,8 +161,8 @@ async function queryFeedPage(
 // Deduplication strategy (prevents feed clutter):
 // - LOG_GAME / UPDATE_STATUS: upsert on (userId, gameId) — bumps the single
 //   "playing X" card to the top of the feed instead of spamming duplicates.
-// - POST_REVIEW: upsert on (userId, reviewId) — editing a review bumps it,
-//   not creates a second entry.
+// - POST_REVIEW: one entry per review. Editing it only refreshes its details;
+//   it moves to the top only when `bump` is true (a new or re-posted review).
 // - All other types (FOLLOW_USER, LIKE_REVIEW, CREATE_LIST, etc.): always
 //   create a new row — these are distinct one-off events.
 export async function recordActivity(data: {
@@ -157,7 +174,9 @@ export async function recordActivity(data: {
   gameLogId?: string;
   targetUserId?: string;
   metadata?: Record<string, unknown>;
+  bump?: boolean;
 }) {
+  const { bump, ...row } = data;
   const meta = data.metadata as Prisma.InputJsonValue | undefined;
 
   if ((data.type === "LOG_GAME" || data.type === "UPDATE_STATUS") && data.gameId) {
@@ -184,10 +203,10 @@ export async function recordActivity(data: {
         },
       });
     } else {
-      await prisma.activity.create({ data: { ...data, metadata: meta } });
+      await prisma.activity.create({ data: { ...row, metadata: meta } });
     }
   } else if (data.type === "POST_REVIEW" && data.reviewId) {
-    // Editing a review bumps the existing activity rather than adding a duplicate
+    // Editing a review must not re-announce it: keep its place in the feed
     const existing = await prisma.activity.findFirst({
       where: { userId: data.userId, reviewId: data.reviewId, type: "POST_REVIEW" },
       select: { id: true },
@@ -196,27 +215,26 @@ export async function recordActivity(data: {
     if (existing) {
       await prisma.activity.update({
         where: { id: existing.id },
-        data: { metadata: meta, createdAt: new Date() },
+        data: { metadata: meta, ...(bump ? { createdAt: new Date() } : {}) },
       });
     } else {
-      await prisma.activity.create({ data: { ...data, metadata: meta } });
+      await prisma.activity.create({ data: { ...row, metadata: meta } });
     }
   } else {
     // Follows, list creation, likes — always distinct events
-    await prisma.activity.create({ data: { ...data, metadata: meta } });
+    await prisma.activity.create({ data: { ...row, metadata: meta } });
   }
 
-  // Invalidate feed cache for all followers of this user + the user themselves
+  await invalidateAuthorFeeds(data.userId);
+}
+
+// Drop the cached first feed page of a user and all their followers
+export async function invalidateAuthorFeeds(authorId: string) {
   const followers = await prisma.follow.findMany({
-    where: { followingId: data.userId },
+    where: { followingId: authorId },
     select: { followerId: true },
   });
 
-  const toInvalidate = [
-    data.userId,
-    ...followers.map((f: { followerId: string }) => f.followerId),
-  ];
-
   const { invalidateFollowerFeeds } = await import("@/lib/cache");
-  await invalidateFollowerFeeds(toInvalidate);
+  await invalidateFollowerFeeds([authorId, ...followers.map((f: { followerId: string }) => f.followerId)]);
 }

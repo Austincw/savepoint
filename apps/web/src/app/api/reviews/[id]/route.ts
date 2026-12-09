@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
 import { prisma } from "@/lib/prisma";
+import { invalidateAuthorFeeds } from "@/server/queries/feed";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 
 export const runtime = "nodejs";
@@ -31,6 +32,7 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
 
   await prisma.review.update({ where: { id }, data: { deletedAt: new Date() } });
 
+  await invalidateAuthorFeeds(user.id);
   if (user.username) invalidateUser(user.username);
   invalidateGame(review.game.slug);
 

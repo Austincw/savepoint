@@ -57,6 +57,18 @@ describe("POST /api/reviews/[id]/like", () => {
     expect(mocks.likeCreate).toHaveBeenCalled();
   });
 
+  it("notifies the author with a type that exists in the NotificationType enum", async () => {
+    mocks.reviewFindUnique.mockResolvedValue(review());
+
+    await call();
+
+    expect(mocks.enqueueJob).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ type: "REVIEW_LIKED", recipientId: "author" }),
+      })
+    );
+  });
+
   it("refuses to like another user's private review", async () => {
     mocks.reviewFindUnique.mockResolvedValue(review({ isPrivate: true }));
 

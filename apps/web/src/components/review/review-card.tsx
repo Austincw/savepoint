@@ -3,6 +3,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { MessageCircleIcon } from "lucide-react";
+import { commentsEnabled } from "@/lib/feature-flags";
 import { StarRatingDisplay } from "@/components/rating/star-rating-display";
 import { LikeButton } from "./like-button";
 
@@ -40,6 +42,8 @@ interface ReviewCardProps {
   isAuthenticated?: boolean;
   /** Show spoiler reveal toggle (default true) */
   showSpoilerToggle?: boolean;
+  /** Hide the link to the comments (used on the review page itself) */
+  hideCommentsLink?: boolean;
 }
 
 export function ReviewCard({
@@ -47,6 +51,7 @@ export function ReviewCard({
   viewerLiked = false,
   isAuthenticated = false,
   showSpoilerToggle = true,
+  hideCommentsLink = false,
 }: ReviewCardProps) {
   const displayName =
     review.user.displayName ?? review.user.name ?? review.user.username ?? "User";
@@ -143,10 +148,16 @@ export function ReviewCard({
           isAuthenticated={isAuthenticated}
         />
 
-        {review._count.comments > 0 && (
-          <span className="text-xs text-muted-foreground">
-            {review._count.comments} comment{review._count.comments !== 1 ? "s" : ""}
-          </span>
+        {commentsEnabled() && !hideCommentsLink && (
+          <Link
+            href={`/reviews/${review.id}#comments-heading`}
+            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <MessageCircleIcon className="size-3.5" strokeWidth={1.5} />
+            {review._count.comments > 0
+              ? `${review._count.comments} comment${review._count.comments !== 1 ? "s" : ""}`
+              : "Comment"}
+          </Link>
         )}
       </div>
     </article>

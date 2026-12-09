@@ -25,7 +25,7 @@ export async function deleteAccount(): Promise<ActionResult<void>> {
     const affectedGameIds = [...new Set(ratedLogs.map((l) => l.gameId))];
 
     // 2. Delete the user — onDelete: Cascade handles all child records:
-    //    GameLog, Review, ReviewLike, Comment, CommentLike, GameList,
+    //    GameLog, Review, ReviewLike, Comment, CommentVote, GameList,
     //    GameListLike, Follow, Activity, Notification, PlatformAccount,
     //    UserAchievement, Session, Account, MobileRefreshToken.
     await prisma.user.delete({ where: { id: userId } });

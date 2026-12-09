@@ -53,7 +53,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       type: "send-notification",
       payload: {
         recipientId: review.userId,
-        type: "REVIEW_LIKE",
+        type: "REVIEW_LIKED",
         actorId: user.id,
         actorName: liker?.displayName ?? liker?.name ?? liker?.username ?? "Someone",
         actorAvatar: liker?.avatarUrl ?? liker?.image ?? undefined,

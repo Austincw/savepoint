@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { PenLineIcon, EyeOffIcon, AlertTriangleIcon } from "lucide-react";
 import { createReview, deleteReview } from "@/server/actions/post-review";
-import { StarRatingInput } from "@/components/rating/star-rating-input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
@@ -37,7 +36,6 @@ export function ReviewEditor({
   const [isDeletePending, startDeleteTransition] = useTransition();
 
   const [body, setBody] = useState(existingReview?.body ?? "");
-  const [rating, setRating] = useState<number | null>(existingReview?.rating ?? null);
   const [hasSpoilers, setHasSpoilers] = useState(existingReview?.hasSpoilers ?? false);
   const [isPrivate, setIsPrivate] = useState(existingReview?.isPrivate ?? false);
 
@@ -52,13 +50,14 @@ export function ReviewEditor({
         gameId,
         gameSlug,
         body: body.trim(),
-        rating: rating ?? undefined,
         hasSpoilers,
         isPrivate,
       });
 
       if (result.success) {
         toast.success(existingReview ? "Review updated!" : "Review posted!");
+        // Back to the game's page, where the review now shows
+        router.push(`/games/${gameSlug}`);
         router.refresh();
         onClose?.();
       } else {
@@ -83,12 +82,9 @@ export function ReviewEditor({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Rating */}
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-sm font-medium text-foreground">Your rating</Label>
-        <StarRatingInput value={rating} onChange={setRating} size="lg" />
-        <p className="text-xs text-muted-foreground">Optional — rate without reviewing</p>
-      </div>
+      <p className="text-xs text-muted-foreground">
+        Your star rating comes from your game log. Rate or change it there and it shows on your review.
+      </p>
 
       {/* Review body */}
       <div className="flex flex-col gap-1.5">

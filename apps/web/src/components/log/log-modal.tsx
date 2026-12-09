@@ -153,7 +153,6 @@ export function LogModal({ game, existingLog, existingReview, trigger }: LogModa
           gameId: game.id,
           gameSlug: game.slug,
           body: trimmedReview,
-          rating: rating ?? undefined,
           hasSpoilers: false,
           isPrivate,
         });
@@ -164,6 +163,12 @@ export function LogModal({ game, existingLog, existingReview, trigger }: LogModa
           router.refresh();
           return;
         }
+        // A review was posted: take the user to the game's page, where it shows
+        toast.success("Review posted!");
+        setOpen(false);
+        router.push(`/games/${game.slug}`);
+        router.refresh();
+        return;
       }
 
       toast.success(existingLog ? "Log updated!" : "Game logged!");
