@@ -67,7 +67,7 @@ Legend: S = 1-2 files, M = 3-5 files. Verify with (from apps/web):
 - [ ] Click-through on the dev site: comment, reply, vote, delete, private review, signed-out view, flags off.
 
 ## Phase 4: Gate and ship
-- [ ] **T13 (M): Security gate, docs, PR**
+- [x] **T13 (M): Security gate, docs, PR**
   - Acceptance: security-and-hardening checklist run on the new routes (ownership, validation, rate limits, no HTML rendering, private leakage); code-review pass; CLAUDE.md/docs updated; spec updated with the review page and flags; PR to `main` with production flags OFF and a note about the manual prod migration.
   - Verify: CI green; audit doc `docs/security-audit-*.md` appended; **you approve before the prod migration and merge.**
   - Files: `docs/`, `spec/SPEC-review-comments.md`, `CLAUDE.md`
