@@ -109,6 +109,10 @@ export async function getFeedPage(
   return buildPaginatedResult(activities, limit);
 }
 
+const LOG_TYPES: ActivityType[] = ["LOG_GAME", "UPDATE_STATUS"];
+const LIST_TYPES: ActivityType[] = ["CREATE_LIST", "ADD_TO_LIST", "LIKE_LIST"];
+const REVIEW_TYPES: ActivityType[] = ["POST_REVIEW", "LIKE_REVIEW"];
+
 async function queryFeedPage(
   userId: string,
   followRecords: { followingId: string; createdAt: Date }[],
@@ -118,8 +122,12 @@ async function queryFeedPage(
   // Own activity — no follow-date restriction, just cursor pagination
   const ownCondition: Prisma.ActivityWhereInput = {
     userId,
-    // Your own private reviews show, deleted ones don't
-    OR: [{ reviewId: null }, { review: { is: { deletedAt: null } } }],
+    // Your own private items show; ones that were deleted don't
+    AND: [
+      { OR: [{ type: { notIn: LOG_TYPES } }, { gameLog: { isNot: null } }] },
+      { OR: [{ type: { notIn: LIST_TYPES } }, { list: { isNot: null } }] },
+      { OR: [{ type: { notIn: REVIEW_TYPES } }, { review: { is: { deletedAt: null } } }] },
+    ],
     ...(cursor ? { createdAt: { lt: cursor } } : {}),
   };
 
@@ -127,11 +135,12 @@ async function queryFeedPage(
   // follows don't flood the feed with old history.
   const followConditions: Prisma.ActivityWhereInput[] = followRecords.map((f) => ({
     userId: f.followingId,
-    // Other people's private or deleted reviews, private logs and private lists never reach your feed
+    // Fail closed: an activity about a log, list or review is shown only while that thing
+    // still exists and is public (deleting it nulls the link, which must NOT mean "visible")
     AND: [
-      { OR: [{ reviewId: null }, { review: { is: { isPrivate: false, deletedAt: null } } }] },
-      { OR: [{ gameLogId: null }, { gameLog: { is: { isPrivate: false } } }] },
-      { OR: [{ listId: null }, { list: { is: { isPublic: true } } }] },
+      { OR: [{ type: { notIn: LOG_TYPES } }, { gameLog: { is: { isPrivate: false } } }] },
+      { OR: [{ type: { notIn: LIST_TYPES } }, { list: { is: { isPublic: true } } }] },
+      { OR: [{ type: { notIn: REVIEW_TYPES } }, { review: { is: { isPrivate: false, deletedAt: null } } }] },
     ],
     createdAt: {
       gte: f.createdAt,
