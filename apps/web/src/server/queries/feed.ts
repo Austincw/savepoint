@@ -118,6 +118,8 @@ async function queryFeedPage(
   // Own activity — no follow-date restriction, just cursor pagination
   const ownCondition: Prisma.ActivityWhereInput = {
     userId,
+    // Your own private reviews show, deleted ones don't
+    OR: [{ reviewId: null }, { review: { is: { deletedAt: null } } }],
     ...(cursor ? { createdAt: { lt: cursor } } : {}),
   };
 
@@ -125,6 +127,8 @@ async function queryFeedPage(
   // follows don't flood the feed with old history.
   const followConditions: Prisma.ActivityWhereInput[] = followRecords.map((f) => ({
     userId: f.followingId,
+    // Other people's private or deleted reviews never reach your feed
+    OR: [{ reviewId: null }, { review: { is: { isPrivate: false, deletedAt: null } } }],
     createdAt: {
       gte: f.createdAt,
       ...(cursor ? { lt: cursor } : {}),
@@ -206,17 +210,16 @@ export async function recordActivity(data: {
     await prisma.activity.create({ data: { ...data, metadata: meta } });
   }
 
-  // Invalidate feed cache for all followers of this user + the user themselves
+  await invalidateAuthorFeeds(data.userId);
+}
+
+// Drop the cached first feed page of a user and all their followers
+export async function invalidateAuthorFeeds(authorId: string) {
   const followers = await prisma.follow.findMany({
-    where: { followingId: data.userId },
+    where: { followingId: authorId },
     select: { followerId: true },
   });
 
-  const toInvalidate = [
-    data.userId,
-    ...followers.map((f: { followerId: string }) => f.followerId),
-  ];
-
   const { invalidateFollowerFeeds } = await import("@/lib/cache");
-  await invalidateFollowerFeeds(toInvalidate);
+  await invalidateFollowerFeeds([authorId, ...followers.map((f: { followerId: string }) => f.followerId)]);
 }

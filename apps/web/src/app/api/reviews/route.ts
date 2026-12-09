@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
 import { saveReview } from "@/server/reviews/save-review";
-import { recordActivity } from "@/server/queries/feed";
+import { recordActivity, invalidateAuthorFeeds } from "@/server/queries/feed";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import { z } from "zod";
 
@@ -36,7 +36,9 @@ export async function POST(req: NextRequest) {
   try {
     const review = await saveReview({ userId, gameId, body: reviewBody, hasSpoilers, isPrivate });
 
-    if (!isPrivate) {
+    if (isPrivate) {
+      await invalidateAuthorFeeds(userId);
+    } else {
       await recordActivity({ userId, type: "POST_REVIEW", gameId, reviewId: review.id, metadata: { hasSpoilers } });
     }
 

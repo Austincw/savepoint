@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { saveReview } from "@/server/reviews/save-review";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
-import { recordActivity } from "@/server/queries/feed";
+import { recordActivity, invalidateAuthorFeeds } from "@/server/queries/feed";
 import { enqueueJob } from "@/server/jobs/queue";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import type { ActionResult } from "./log-game";
@@ -40,7 +40,10 @@ export async function createReview(
     const review = await saveReview({ userId, gameId, body, hasSpoilers, isPrivate });
 
     // Record activity (only for public reviews)
-    if (!isPrivate) {
+    if (isPrivate) {
+      // A review made private must disappear from followers' cached feeds
+      await invalidateAuthorFeeds(userId);
+    } else {
       await recordActivity({
         userId,
         type: "POST_REVIEW",
@@ -85,6 +88,7 @@ export async function deleteReview(
       data: { deletedAt: new Date() },
     });
 
+    await invalidateAuthorFeeds(session.user.id);
     if (session.user.username) invalidateUser(session.user.username);
     invalidateGame(review.game.slug);
 
