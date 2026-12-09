@@ -161,8 +161,8 @@ async function queryFeedPage(
 // Deduplication strategy (prevents feed clutter):
 // - LOG_GAME / UPDATE_STATUS: upsert on (userId, gameId) — bumps the single
 //   "playing X" card to the top of the feed instead of spamming duplicates.
-// - POST_REVIEW: upsert on (userId, reviewId) — editing a review bumps it,
-//   not creates a second entry.
+// - POST_REVIEW: one entry per review. Editing it only refreshes its details;
+//   it moves to the top only when `bump` is true (a new or re-posted review).
 // - All other types (FOLLOW_USER, LIKE_REVIEW, CREATE_LIST, etc.): always
 //   create a new row — these are distinct one-off events.
 export async function recordActivity(data: {
@@ -174,7 +174,9 @@ export async function recordActivity(data: {
   gameLogId?: string;
   targetUserId?: string;
   metadata?: Record<string, unknown>;
+  bump?: boolean;
 }) {
+  const { bump, ...row } = data;
   const meta = data.metadata as Prisma.InputJsonValue | undefined;
 
   if ((data.type === "LOG_GAME" || data.type === "UPDATE_STATUS") && data.gameId) {
@@ -201,10 +203,10 @@ export async function recordActivity(data: {
         },
       });
     } else {
-      await prisma.activity.create({ data: { ...data, metadata: meta } });
+      await prisma.activity.create({ data: { ...row, metadata: meta } });
     }
   } else if (data.type === "POST_REVIEW" && data.reviewId) {
-    // Editing a review bumps the existing activity rather than adding a duplicate
+    // Editing a review must not re-announce it: keep its place in the feed
     const existing = await prisma.activity.findFirst({
       where: { userId: data.userId, reviewId: data.reviewId, type: "POST_REVIEW" },
       select: { id: true },
@@ -213,14 +215,14 @@ export async function recordActivity(data: {
     if (existing) {
       await prisma.activity.update({
         where: { id: existing.id },
-        data: { metadata: meta, createdAt: new Date() },
+        data: { metadata: meta, ...(bump ? { createdAt: new Date() } : {}) },
       });
     } else {
-      await prisma.activity.create({ data: { ...data, metadata: meta } });
+      await prisma.activity.create({ data: { ...row, metadata: meta } });
     }
   } else {
     // Follows, list creation, likes — always distinct events
-    await prisma.activity.create({ data: { ...data, metadata: meta } });
+    await prisma.activity.create({ data: { ...row, metadata: meta } });
   }
 
   await invalidateAuthorFeeds(data.userId);

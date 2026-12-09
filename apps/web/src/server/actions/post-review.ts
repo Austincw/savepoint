@@ -50,6 +50,7 @@ export async function createReview(
         gameId,
         reviewId: review.id,
         metadata: { hasSpoilers },
+        bump: review.isNew,
       });
     }
 

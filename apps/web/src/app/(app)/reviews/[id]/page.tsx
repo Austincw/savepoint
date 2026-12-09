@@ -9,7 +9,7 @@ import { commentDownvotesEnabled, commentsEnabled } from "@/lib/feature-flags";
 import { getTopLevelComments } from "@/server/queries/comments";
 import { ReviewCard } from "@/components/review/review-card";
 import { CommentSection } from "@/components/review/comment-section";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, PenLineIcon } from "lucide-react";
 
 interface ReviewPageProps {
   params: Promise<{ id: string }>;
@@ -53,6 +53,16 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
         <ArrowLeftIcon className="size-4" />
         All reviews of {review.game.title}
       </Link>
+
+      {viewerId === review.userId && (
+        <Link
+          href={`/games/${review.game.slug}/reviews`}
+          className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline w-fit -mt-3"
+        >
+          <PenLineIcon className="size-4" />
+          Edit or delete your review
+        </Link>
+      )}
 
       <ReviewCard
         review={review}

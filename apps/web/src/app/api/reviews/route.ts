@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     if (isPrivate) {
       await invalidateAuthorFeeds(userId);
     } else {
-      await recordActivity({ userId, type: "POST_REVIEW", gameId, reviewId: review.id, metadata: { hasSpoilers } });
+      await recordActivity({ userId, type: "POST_REVIEW", gameId, reviewId: review.id, metadata: { hasSpoilers }, bump: review.isNew });
     }
 
     if (user.username) invalidateUser(user.username);
