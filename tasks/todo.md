@@ -12,7 +12,7 @@ Legend: S = 1-2 files, M = 3-5 files. Verify with (from apps/web):
   - Acceptance: `lib/feature-flags.ts` exports `commentsEnabled()` and `commentDownvotesEnabled()`; env `COMMENTS_ENABLED`/`COMMENT_DOWNVOTES_ENABLED` override; default on when `VERCEL_ENV !== "production"`, off in production.
   - Verify: unit tests for the default matrix (production/preview/local x env set/unset).
   - Files: `lib/feature-flags.ts` (+test), `.env.example`
-- [ ] **T3 (M): Schema migration (dev DB only)**
+- [x] **T3 (M): Schema migration (dev DB only)**
   - Acceptance: `Comment.parentId` (self relation), `Comment.score`, `CommentVote` replaces `CommentLike`, enum value `COMMENT_REPLIED`; indexes `[reviewId, parentId, createdAt]`; migration fails loudly if `CommentLike` has rows; applied to dev DB; client regenerated.
   - Verify: `prisma migrate deploy` on dev; `tsc` clean; build passes. **Ask before prod.**
   - Files: `prisma/schema.prisma`, `prisma/migrations/<ts>_comment_threads_votes/migration.sql`

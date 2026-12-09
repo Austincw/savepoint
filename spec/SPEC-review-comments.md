@@ -21,7 +21,7 @@ without reworking this one.
 6. No editing in V1 (delete and repost). Avoids edit-history/abuse questions.
 
 ## Reaction model (decided)
-Replace the unused `CommentLike` table with `CommentVote { userId, commentId, value Int (+1 | -1) }`
+Replace the unused `CommentLike` table with `CommentVote { userId, commentId, value (-1 | 0 | 1), notifiedAt }` (0 = removed; the row is kept so the "first upvote" notification can only fire once per voter and comment; RLS deny-all so who voted stays private)
 and a denormalized `Comment.score Int @default(0)` kept in sync in the same transaction.
 **Both up and down votes are built.** A server flag `COMMENT_DOWNVOTES_ENABLED` controls whether
 `-1` is accepted and whether the down arrow is shown. Default: ON in development/preview,

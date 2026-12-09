@@ -47,7 +47,7 @@ model User {
   reviews             Review[]
   reviewLikes         ReviewLike[]
   reviewComments      Comment[]
-  commentLikes        CommentLike[]
+  commentVotes        CommentVote[]
   lists               GameList[]
   listLikes           GameListLike[]
   followers           Follow[]         @relation("Following")
@@ -438,26 +438,42 @@ model Comment {
   body      String      @db.Text
   deletedAt DateTime?
 
+  // One level of replies: a reply points at a top-level comment (never at another reply)
+  parentId  String?
+  // Sum of CommentVote.value, kept in sync in the same transaction as each vote
+  score     Int         @default(0)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  review   Review      @relation(fields: [reviewId], references: [id], onDelete: Cascade)
-  likes    CommentLike[]
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  review   Review        @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  parent   Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Comment[]     @relation("CommentReplies")
+  votes    CommentVote[]
 
   @@index([reviewId])
   @@index([userId])
+  @@index([parentId])
+  @@index([reviewId, parentId, createdAt])
 }
 
-model CommentLike {
-  userId    String
-  commentId String
-  createdAt DateTime @default(now())
+// value: 1 = upvote, -1 = downvote, 0 = vote removed (row kept so the "first upvote"
+// notification can only fire once per voter and comment). RLS: deny-all, who voted is private.
+model CommentVote {
+  userId     String
+  commentId  String
+  value      Int       @db.SmallInt
+  notifiedAt DateTime?
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
   @@id([userId, commentId])
+  @@index([commentId])
 }
 
 // ============================================================
@@ -594,6 +610,7 @@ enum NotificationType {
   REVIEW_COMMENTED
   LIST_LIKED
   COMMENT_LIKED
+  COMMENT_REPLIED
   MENTIONED
 }
 
