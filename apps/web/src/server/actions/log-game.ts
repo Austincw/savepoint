@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { refreshGameRatingStats } from "@/server/igdb/sync";
 import { prisma } from "@/lib/prisma";
 import { publicRatingChanged } from "@/lib/ratings";
+import { syncReviewRating } from "@/server/reviews/save-review";
 import { z } from "zod";
 import { recordActivity } from "@/server/queries/feed";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
@@ -118,6 +119,9 @@ export async function logGame(
         skipDuplicates: true,
       });
     }
+
+    // The user's review shows the log's rating, so keep it in step
+    await syncReviewRating(userId, gameId, { rating: rating ?? null, isPrivate: isPrivate ?? false });
 
     // If the public rating changed, update the game's rating stats
     const ratingChanged = publicRatingChanged(existing, { rating, isPrivate });

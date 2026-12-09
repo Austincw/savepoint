@@ -1,7 +1,7 @@
 "use server";
 
 import { auth } from "@/lib/auth";
-import { refreshGameRatingStats } from "@/server/igdb/sync";
+import { saveReview } from "@/server/reviews/save-review";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { recordActivity } from "@/server/queries/feed";
@@ -13,7 +13,6 @@ const reviewSchema = z.object({
   gameId: z.string().cuid(),
   gameSlug: z.string().min(1).max(150).trim(),
   body: z.string().min(1).max(10000).trim(),
-  rating: z.number().min(0.5).max(5).multipleOf(0.5).nullable().optional(),
   hasSpoilers: z.boolean().default(false),
   isPrivate: z.boolean().default(false),
 });
@@ -33,45 +32,12 @@ export async function createReview(
     return { success: false, error: "Invalid input." };
   }
 
-  const { gameId, gameSlug, body, rating, hasSpoilers, isPrivate } = parsed.data;
+  const { gameId, gameSlug, body, hasSpoilers, isPrivate } = parsed.data;
   const userId = session.user.id;
 
   try {
-    // Upsert: one review per user per game
-    const review = await prisma.review.upsert({
-      where: { userId_gameId: { userId, gameId } },
-      create: {
-        userId,
-        gameId,
-        body,
-        rating: rating ?? null,
-        hasSpoilers,
-        isPrivate,
-      },
-      update: {
-        body,
-        rating: rating ?? null,
-        hasSpoilers,
-        isPrivate,
-        updatedAt: new Date(),
-      },
-    });
-
-    // If rating is included, update game log rating too (keep them in sync)
-    if (rating !== undefined && rating !== null) {
-      const existingLog = await prisma.gameLog.findUnique({
-        where: { userId_gameId: { userId, gameId } },
-        select: { id: true },
-      });
-      if (existingLog) {
-        await prisma.gameLog.update({
-          where: { id: existingLog.id },
-          data: { rating },
-        });
-      }
-      // Update denormalized rating stats
-      await refreshGameRatingStats(gameId);
-    }
+    // One review per user per game; its rating comes from the game log
+    const review = await saveReview({ userId, gameId, body, hasSpoilers, isPrivate });
 
     // Record activity (only for public reviews)
     if (!isPrivate) {
@@ -80,7 +46,7 @@ export async function createReview(
         type: "POST_REVIEW",
         gameId,
         reviewId: review.id,
-        metadata: { rating: rating ?? null, hasSpoilers },
+        metadata: { hasSpoilers },
       });
     }
 
