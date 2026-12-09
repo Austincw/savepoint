@@ -58,7 +58,7 @@ Legend: S = 1-2 files, M = 3-5 files. Verify with (from apps/web):
   - Acceptance: up arrow always (flag on), down arrow only when downvotes flag on; optimistic score; own comments disabled; signed-out prompts sign-in.
   - Verify: manual; flag-off view shows no down arrow.
   - Files: `components/review/comment-vote.tsx`, `comment-item.tsx`
-- [ ] **T12 (S): Notification labels**
+- [x] **T12 (S): Notification labels**
   - Acceptance: `COMMENT_REPLIED` icon/label on the notifications page; links open the review page.
   - Verify: manual with a seeded notification.
   - Files: `app/(app)/notifications/page.tsx`
