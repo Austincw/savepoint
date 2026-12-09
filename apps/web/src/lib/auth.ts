@@ -26,6 +26,9 @@ const credentialsSchema = z.object({
   password: z.string().min(8),
 });
 
+// bcrypt hash of a random string, used only to equalize timing for unknown emails
+const DUMMY_HASH = "$2b$12$C6UzMDM.H6dfI/f/IKcEeO5qE6Bq3Tj8l3x7b0e1m8mQ1o9xC0y9a";
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
   session: { strategy: "jwt" },
@@ -72,12 +75,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { email: parsed.data.email },
         });
 
-        if (!user?.passwordHash) return null;
-
+        // Always run one bcrypt comparison so an unknown email and a wrong password
+        // take about the same time (no account enumeration via timing).
         const passwordValid = await bcrypt.compare(
           parsed.data.password,
-          user.passwordHash
+          user?.passwordHash ?? DUMMY_HASH
         );
+
+        if (!user?.passwordHash) return null;
 
         if (!passwordValid) return null;
 

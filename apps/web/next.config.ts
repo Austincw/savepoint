@@ -89,7 +89,8 @@ const nextConfig: NextConfig = {
     // Enable server actions (required for Auth.js v5 + Next.js 15+)
     serverActions: {
       allowedOrigins: [
-        "localhost:3000",
+        // Dev only: never trust a localhost origin in production
+        ...(process.env.NODE_ENV !== "production" ? ["localhost:3000"] : []),
         // Production domain — set NEXT_PUBLIC_APP_URL to your Vercel domain
         ...(process.env.NEXT_PUBLIC_APP_URL
           ? [new URL(process.env.NEXT_PUBLIC_APP_URL).host]
