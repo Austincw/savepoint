@@ -205,22 +205,15 @@ function TabBar({
 
 export default function SearchPage() {
   const searchParams = useSearchParams();
-  const [query, setQuery]         = useState("");
+  const [query, setQuery]         = useState(() => {
+    const q = searchParams.get("q");
+    return q && q.trim().length >= 2 ? q : "";
+  });
   const [results, setResults]     = useState<SearchResults | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [searched, setSearched]   = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>("games");
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // On mount, pre-populate from ?q= URL param and auto-search
-  useEffect(() => {
-    const q = searchParams.get("q");
-    if (q && q.trim().length >= 2) {
-      setQuery(q);
-      search(q);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const search = useCallback(async (q: string) => {
     const trimmed = q.trim();
@@ -248,6 +241,17 @@ export default function SearchPage() {
     } finally {
       setIsLoading(false);
     }
+  }, []);
+
+  // On mount, auto-search the ?q= URL param (the input is pre-filled from it
+  // via the initial state above).
+  useEffect(() => {
+    const q = searchParams.get("q");
+    if (!q || q.trim().length < 2) return;
+    // Deferred so no state is set synchronously inside the effect body.
+    const timer = setTimeout(() => search(q), 0);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {

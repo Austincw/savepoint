@@ -15,31 +15,37 @@ export function UsernameForm() {
   const router = useRouter();
   const { update: updateSession } = useSession();
   const [username, setUsername] = useState("");
-  const [status, setStatus] = useState<AvailabilityStatus>("idle");
+  // Result of the server availability check, tagged with the username it was for.
+  // `status` is derived below, so no state is set synchronously inside the effect.
+  const [checked, setChecked] = useState<{
+    username: string;
+    result: "available" | "taken" | "unknown";
+  } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const status: AvailabilityStatus = !username
+    ? "idle"
+    : !isValidUsername(username)
+      ? "invalid"
+      : checked?.username !== username
+        ? "checking"
+        : checked.result === "unknown"
+          ? "idle"
+          : checked.result;
 
   // Debounced availability check
   useEffect(() => {
-    if (!username) {
-      setStatus("idle");
-      return;
-    }
+    if (!username || !isValidUsername(username)) return;
 
-    if (!isValidUsername(username)) {
-      setStatus("invalid");
-      return;
-    }
-
-    setStatus("checking");
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
           `/api/auth/check-username?username=${encodeURIComponent(username)}`
         );
         const data = await res.json();
-        setStatus(data.available ? "available" : "taken");
+        setChecked({ username, result: data.available ? "available" : "taken" });
       } catch {
-        setStatus("idle");
+        setChecked({ username, result: "unknown" });
       }
     }, 400);
 
