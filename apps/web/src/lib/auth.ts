@@ -9,6 +9,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { checkRateLimit, getClientIp } from "./ratelimit";
 import { isSessionRevoked } from "./session-revocation";
+import { loadProfileClaims } from "./auth-claims";
 
 // ============================================================
 // Auth.js v5 Configuration
@@ -94,24 +95,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     // On first sign-in: fetch username/displayName from DB and store in JWT.
     // On subsequent requests: token already has these fields — passthrough.
-    async jwt({ token, user, trigger, session }) {
+    async jwt({ token, user, trigger }) {
       if (user?.id) {
         token.id = user.id;
         token.signedInAt = Date.now();
-        const dbUser = await prisma.user.findUnique({
-          where: { id: user.id },
-          select: { username: true, displayName: true },
-        });
-        token.username = dbUser?.username ?? null;
-        token.displayName = dbUser?.displayName ?? null;
+        const claims = await loadProfileClaims(user.id);
+        token.username = claims.username;
+        token.displayName = claims.displayName;
       } else if (token.id) {
         // Returning null ends the session
         const signedInAt = (token.signedInAt as number | undefined) ?? 0;
         if (await isSessionRevoked(token.id as string, signedInAt)) return null;
       }
-      if (trigger === "update" && session) {
-        if (session.username) token.username = session.username;
-        if (session.displayName) token.displayName = session.displayName;
+      // `session` here is client-supplied — ignore it and re-read from the database.
+      if (trigger === "update" && token.id) {
+        const claims = await loadProfileClaims(token.id as string);
+        token.username = claims.username;
+        token.displayName = claims.displayName;
       }
       return token;
     },

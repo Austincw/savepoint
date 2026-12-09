@@ -6,8 +6,9 @@ Second pass added: ownership checks on review/list/notification routes, mobile r
 rotation, privacy on public profile routes.
 Third pass added: ownership checks on logs, platform-accounts, lists, likes, follow, achievements sync
 (all fine except C8 below).
-Scope NOT yet covered: CSRF/origin checks on custom routes, upload/avatar handling,
-Auth.js cookie/session settings, OAuth account-linking behavior, remaining routes without schema validation (C4).
+Fourth pass added: Auth.js config, session/JWT claims, OAuth linking, CSRF, avatar upload, profile input validation.
+Scope NOT yet covered: remaining routes without schema validation (C4), Supabase bucket settings (dashboard, not code),
+IGDB/Steam/PSN/Xbox outbound fetches (SSRF review), logging of sensitive data.
 
 ## Dependency audit (`pnpm audit`)
 Totals: 13 critical, 144 high, 206 moderate, 31 low (most are transitive, dev or mobile tooling).
@@ -37,6 +38,12 @@ chain (express-rate-limit, body-parser, path-to-regexp, ip-address, fast-uri, pr
 | C3 | Info | Routes without a session helper are public reads or auth endpoints (search, games, check-username, register, mobile auth, followers/following/achievements). All use `withRateLimit` | Verify the followers/following/achievements routes respect `isPrivate` (not yet checked) |
 | C4 | Info | Many routes have no schema validation (only query params, `cursor`, `platform` cast without check, e.g. achievements route `as ExternalPlatform`) | Validate enums/params with zod at the boundary |
 | C6 | Medium | Privacy leak: `getUserAchievementsPage` (`server/queries/platform-accounts.ts`) has no viewer/privacy filter. Public `/api/users/[username]/achievements` and the achievements page list earned achievements with game titles even for games whose log is `isPrivate` | Characterization test first, then hide achievements for games the owner only logged privately (when viewer is not the owner) |
+| C9 | Medium | `jwt` callback copied client-supplied `username`/`displayName` from `useSession().update()` into the token. Users could forge their session username: skip the onboarding redirect in `proxy.ts` (which keys off `token.username`), and point `invalidateUser(user.username)` cache invalidation at other users' profiles | FIXED: token claims are always re-read from the DB (`lib/auth-claims.ts`) |
+| C11 | Medium | Profile `website` validated with `z.string().url()`, which accepts `javascript:`, `data:`, `ftp:`; rendered as `<a href>` on public profiles (React 19 blocks `javascript:` hrefs, so exploitability was mitigated, but defence in depth was missing, and mobile may render it differently) | FIXED: http(s)-only schema (`lib/safe-url.ts`) in both write paths plus a render-time guard for values already stored, with tests |
+| C10 | Low | Emails are not normalized to lowercase on register/login (`findUnique({ where: { email } })` is case-sensitive in Postgres): `Alice@x.com` and `alice@x.com` become different accounts, and credentials login fails if the case differs | OPEN: lowercase on write and lookup in register, login, reset, change-email; first check prod for existing mixed-case emails and migrate |
+| C12 | Low | `server/actions` `allowedOrigins` always includes `localhost:3000`, including in production | OPEN: only include it when `NODE_ENV !== "production"` |
+| C13 | Low | `set-username` calls `await req.json()` unguarded (malformed body -> 500); `bcrypt.compare` is skipped for unknown emails in credentials login (small timing difference reveals whether an email exists; register already says so explicitly) | OPEN |
+| C14 | Info | Avatar upload: signed URLs are issued only to the signed-in user, path is `<userId>/avatar.<ext>`, type and ext are allowlisted, no SVG. A signed upload URL does not itself enforce size/type, so the Supabase `avatars` bucket should have a file size limit and allowed MIME types set | OPEN (dashboard check, user action) |
 | C8 | Low | `POST /api/reviews/[id]/like` did not check `isPrivate`/`deletedAt`: anyone who knew a review id could like a private or deleted review and notify its author | FIXED: new likes refused with 404 (removing an existing like still allowed), with tests |
 | C7 | Low | Invalid `?platform=` on the achievements route is cast, not validated; an unknown value reaches Prisma and 500s | Validate against the `ExternalPlatform` enum, return 400 |
 | C5 | Good | No raw SQL in app code (Prisma only); no `dangerouslySetInnerHTML`/`eval`; no real `.env` ever committed (only `.env.example`); rate limiting is referenced in 43 files across `app/api` and `server`; platform tokens encrypted (`token-crypto`) | |
@@ -52,6 +59,7 @@ chain (express-rate-limit, body-parser, path-to-regexp, ip-address, fast-uri, pr
 - C1: security headers added (CSP is Report-Only for now; others enforced).
 - C2: `sync-achievements.ts` is no longer a `"use server"` file.
 - C6 FIXED (tests first): non-owners only see achievements from platforms with `isPublic` and for games not logged privately; default is restrictive. C7 FIXED: invalid `?platform=` returns 400.
+- C9, C11 FIXED (see table). CSRF reviewed: session cookies are SameSite=Lax (Auth.js default), which blocks cross-site POSTs with cookies; Server Actions check Origin. Account linking: `allowDangerousEmailAccountLinking` is not enabled, so an unverified email/password signup cannot take over an OAuth account.
 - Verified: ownership checks present on `reviews/[id]`, `lists/[id]/entries`, notifications;
   mobile refresh tokens are SHA-256 hashed, single-use, rotated atomically.
 

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getUserStats } from "@/server/queries/users";
 import { invalidateUser } from "@/lib/cache";
 import { z } from "zod";
+import { httpUrlSchema } from "@/lib/safe-url";
 
 export const runtime = "nodejs";
 
@@ -36,7 +37,7 @@ const updateSchema = z.object({
   displayName: z.string().min(1).max(60).trim().optional(),
   bio: z.string().max(300).trim().optional().nullable(),
   location: z.string().max(60).trim().optional().nullable(),
-  website: z.string().url().max(200).optional().nullable(),
+  website: httpUrlSchema.optional().nullable(),
 });
 
 // PATCH /api/users/me — update profile fields
