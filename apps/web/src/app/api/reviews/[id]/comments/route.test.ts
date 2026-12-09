@@ -7,15 +7,24 @@ const mocks = vi.hoisted(() => ({
   commentsEnabled: vi.fn(),
   getReviewById: vi.fn(),
   getTopLevelComments: vi.fn(),
+  getCommentContext: vi.fn(),
+  withRateLimit: vi.fn(),
+  commentCreate: vi.fn(),
+  enqueueJob: vi.fn(),
 }));
 
 vi.mock("@/lib/session", () => ({ getSessionUser: mocks.getSessionUser }));
-vi.mock("@/lib/ratelimit", () => ({ withRateLimit: async () => null }));
+vi.mock("@/lib/ratelimit", () => ({ withRateLimit: mocks.withRateLimit }));
+vi.mock("@/lib/prisma", () => ({ prisma: { comment: { create: mocks.commentCreate } } }));
+vi.mock("@/server/jobs/queue", () => ({ enqueueJob: mocks.enqueueJob }));
 vi.mock("@/lib/feature-flags", () => ({ commentsEnabled: mocks.commentsEnabled }));
 vi.mock("@/server/queries/reviews", () => ({ getReviewById: mocks.getReviewById }));
-vi.mock("@/server/queries/comments", () => ({ getTopLevelComments: mocks.getTopLevelComments }));
+vi.mock("@/server/queries/comments", () => ({
+  getTopLevelComments: mocks.getTopLevelComments,
+  getCommentContext: mocks.getCommentContext,
+}));
 
-import { GET } from "./route";
+import { GET, POST } from "./route";
 
 function request(query = "") {
   return { nextUrl: new URL(`http://localhost/api/reviews/r1/comments${query}`) } as unknown as NextRequest;
@@ -34,6 +43,7 @@ describe("GET /api/reviews/[id]/comments", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.commentsEnabled.mockReturnValue(true);
+    mocks.withRateLimit.mockResolvedValue(null);
     mocks.getSessionUser.mockResolvedValue(null);
     mocks.getReviewById.mockResolvedValue(review());
     mocks.getTopLevelComments.mockResolvedValue({ data: [], nextCursor: null });
@@ -108,5 +118,213 @@ describe("GET /api/reviews/[id]/comments", () => {
     const cursor = encodeCursor(new Date("2026-12-01T00:00:00Z"));
 
     expect((await call(`?cursor=${cursor}`)).status).toBe(200);
+  });
+});
+
+
+// ---------------------------------------------------------------------------
+// POST
+// ---------------------------------------------------------------------------
+
+const post = (body: unknown, raw?: string) =>
+  POST(
+    { json: async () => { if (raw !== undefined) throw new Error("bad json"); return body; } } as unknown as NextRequest,
+    { params: Promise.resolve({ id: "r1" }) }
+  );
+
+const author = {
+  username: "viewer",
+  displayName: "Viewer V",
+  name: null,
+  avatarUrl: "https://example.com/v.png",
+  image: null,
+};
+const created = (over: Record<string, unknown> = {}) => ({
+  id: "new1",
+  body: "nice take",
+  deletedAt: null,
+  score: 0,
+  createdAt: new Date("2026-12-09T12:00:00Z"),
+  userId: "viewer",
+  parentId: null,
+  user: author,
+  ...over,
+});
+
+describe("POST /api/reviews/[id]/comments", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.commentsEnabled.mockReturnValue(true);
+    mocks.withRateLimit.mockResolvedValue(null);
+    mocks.getSessionUser.mockResolvedValue({ id: "viewer" });
+    mocks.getReviewById.mockResolvedValue({
+      ...review(),
+      game: { title: "Hades" },
+    });
+    mocks.commentCreate.mockResolvedValue(created());
+    mocks.getCommentContext.mockResolvedValue(null);
+  });
+
+  it("is a 404 when comments are switched off", async () => {
+    mocks.commentsEnabled.mockReturnValue(false);
+
+    expect((await post({ body: "hi" })).status).toBe(404);
+    expect(mocks.commentCreate).not.toHaveBeenCalled();
+  });
+
+  it("requires sign-in", async () => {
+    mocks.getSessionUser.mockResolvedValue(null);
+
+    expect((await post({ body: "hi" })).status).toBe(401);
+    expect(mocks.commentCreate).not.toHaveBeenCalled();
+  });
+
+  it("applies both the general write limit and the hourly comment cap to this user", async () => {
+    await post({ body: "hi" });
+
+    const keys = mocks.withRateLimit.mock.calls.map((c) => [c[1], c[2]]);
+    expect(keys).toContainEqual(["writes", "viewer"]);
+    expect(keys).toContainEqual(["comments", "viewer"]);
+  });
+
+  it("returns the limiter's response when the user is over the cap", async () => {
+    const tooMany = new Response("slow down", { status: 429 });
+    mocks.withRateLimit.mockResolvedValue(tooMany);
+
+    expect(await post({ body: "hi" })).toBe(tooMany);
+    expect(mocks.commentCreate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["is missing", null],
+    ["was deleted", { ...review({ deletedAt: new Date() }), game: { title: "Hades" } }],
+    ["is private to someone else", { ...review({ isPrivate: true }), game: { title: "Hades" } }],
+  ])("is a 404 when the review %s", async (_label, found) => {
+    mocks.getReviewById.mockResolvedValue(found);
+
+    expect((await post({ body: "hi" })).status).toBe(404);
+    expect(mocks.commentCreate).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unreadable body with 400", async () => {
+    expect((await post(null, "garbage")).status).toBe(400);
+  });
+
+  it.each([[{}], [{ body: "" }], [{ body: "   " }], [{ body: "x".repeat(1001) }], [{ body: 5 }]])(
+    "rejects invalid comment text %j with 422",
+    async (payload) => {
+      expect((await post(payload)).status).toBe(422);
+      expect(mocks.commentCreate).not.toHaveBeenCalled();
+    }
+  );
+
+  it("rejects a non-string parentId with 422", async () => {
+    expect((await post({ body: "hi", parentId: 5 })).status).toBe(422);
+  });
+
+  it("creates a trimmed top-level comment and returns it as the API shape (201)", async () => {
+    const res = await post({ body: "  nice take  " });
+
+    expect(res.status).toBe(201);
+    expect(mocks.commentCreate.mock.calls[0][0].data).toEqual({
+      userId: "viewer",
+      reviewId: "r1",
+      body: "nice take",
+      parentId: null,
+    });
+    const json = await res.json();
+    expect(json.data).toMatchObject({
+      id: "new1",
+      body: "nice take",
+      isDeleted: false,
+      score: 0,
+      myVote: 0,
+      replyCount: 0,
+      author: { username: "viewer", displayName: "Viewer V" },
+    });
+    expect(json.data).not.toHaveProperty("userId");
+  });
+
+  it("notifies the review author about a top-level comment", async () => {
+    await post({ body: "nice take" });
+
+    expect(mocks.enqueueJob).toHaveBeenCalledTimes(1);
+    expect(mocks.enqueueJob.mock.calls[0][0]).toMatchObject({
+      type: "send-notification",
+      payload: {
+        recipientId: "author",
+        type: "REVIEW_COMMENTED",
+        actorId: "viewer",
+        actorName: "Viewer V",
+        linkUrl: "/reviews/r1#comment-new1",
+      },
+    });
+  });
+
+  it("does not notify anyone when the review author comments on their own review", async () => {
+    mocks.getSessionUser.mockResolvedValue({ id: "author" });
+    mocks.commentCreate.mockResolvedValue(created({ userId: "author" }));
+
+    await post({ body: "thanks all" });
+
+    expect(mocks.enqueueJob).not.toHaveBeenCalled();
+  });
+
+  describe("replies", () => {
+    const parentRow = (over: Record<string, unknown> = {}) => ({
+      id: "p1",
+      userId: "parent-author",
+      reviewId: "r1",
+      parentId: null,
+      deletedAt: null,
+      ...over,
+    });
+
+    it("attaches a reply to its top-level comment and notifies only the replied-to author", async () => {
+      mocks.getCommentContext.mockResolvedValue(parentRow());
+      mocks.commentCreate.mockResolvedValue(created({ parentId: "p1" }));
+
+      const res = await post({ body: "agreed", parentId: "p1" });
+
+      expect(res.status).toBe(201);
+      expect(mocks.commentCreate.mock.calls[0][0].data.parentId).toBe("p1");
+      expect(mocks.enqueueJob).toHaveBeenCalledTimes(1);
+      expect(mocks.enqueueJob.mock.calls[0][0].payload).toMatchObject({
+        recipientId: "parent-author",
+        type: "COMMENT_REPLIED",
+        actorId: "viewer",
+      });
+    });
+
+    it("keeps threads one level deep: a reply to a reply attaches to the top-level comment", async () => {
+      mocks.getCommentContext.mockResolvedValue(parentRow({ id: "reply1", parentId: "top1" }));
+
+      await post({ body: "me too", parentId: "reply1" });
+
+      expect(mocks.commentCreate.mock.calls[0][0].data.parentId).toBe("top1");
+      // ...but the notification goes to the person actually replied to
+      expect(mocks.enqueueJob.mock.calls[0][0].payload.recipientId).toBe("parent-author");
+    });
+
+    it("does not notify when replying to your own comment", async () => {
+      mocks.getCommentContext.mockResolvedValue(parentRow({ userId: "viewer" }));
+
+      await post({ body: "adding more", parentId: "p1" });
+
+      expect(mocks.enqueueJob).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["does not exist", null],
+      ["is on another review", parentRow({ reviewId: "other" })],
+      ["was deleted", parentRow({ deletedAt: new Date() })],
+    ])("is a 404 when the comment replied to %s", async (_label, parent) => {
+      mocks.getCommentContext.mockResolvedValue(parent);
+
+      const res = await post({ body: "agreed", parentId: "p1" });
+
+      expect(res.status).toBe(404);
+      expect(mocks.commentCreate).not.toHaveBeenCalled();
+    });
   });
 });

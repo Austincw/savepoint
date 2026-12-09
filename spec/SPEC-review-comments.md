@@ -81,7 +81,7 @@ Rules:
 
 ## Notifications
 - New comment on a review -> `REVIEW_COMMENTED` to the review author (not for their own comment).
-- Reply -> new `COMMENT_REPLIED` to the parent comment's author (not for self; not duplicated if they are also the review author).
+- Reply -> new `COMMENT_REPLIED` to the author of the comment being replied to (not for self). The review author is not also notified about replies: a reply is a conversation between others.
 - First upvote on a comment -> `COMMENT_LIKED` to its author (once per voter per comment; never for removed/re-added votes; never for downvotes).
 - Sent through the existing `send-notification` job; failures never block the comment.
 

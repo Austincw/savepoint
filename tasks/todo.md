@@ -29,7 +29,7 @@ Legend: S = 1-2 files, M = 3-5 files. Verify with (from apps/web):
   - Acceptance: cursor-paginated, top-level newest first with `replyCount` + first 3 replies, replies oldest first; `myVote` for signed-in viewers; 404 per visibility rules; `excludeUserIds` parameter in the query layer; flag off -> 404.
   - Verify: route tests (public/private/deleted x author/other/signed-out, pagination, flag off).
   - Files: `server/queries/comments.ts`, two route files (+tests)
-- [ ] **T6 (M): Create API**: `POST /api/reviews/:id/comments`
+- [x] **T6 (M): Create API**: `POST /api/reviews/:id/comments`
   - Acceptance: Zod body, auth, `writes` limiter + 20/hour cap, review visibility, parent validation, 201 with comment; notifications `REVIEW_COMMENTED` / `COMMENT_REPLIED` (never self, never duplicated to the review author).
   - Verify: route tests incl. notification matrix and rate-limit rejection.
   - Files: `app/api/reviews/[id]/comments/route.ts` (+test), `server/queries/comments.ts`

@@ -50,6 +50,14 @@ const limiters = {
     analytics: true,
   }),
 
+  // New comments and replies: 20 per hour per user (starting anti-spam cap)
+  comments: new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(20, "1 h"),
+    prefix: "rl:comments",
+    analytics: true,
+  }),
+
   // Contact form: 5 submissions per hour per IP
   contact: new Ratelimit({
     redis,
