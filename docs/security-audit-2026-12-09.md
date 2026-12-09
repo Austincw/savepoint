@@ -8,7 +8,7 @@ Third pass added: ownership checks on logs, platform-accounts, lists, likes, fol
 (all fine except C8 below).
 Fourth pass added: Auth.js config, session/JWT claims, OAuth linking, CSRF, avatar upload, profile input validation.
 Scope NOT yet covered: Supabase bucket settings (dashboard, not code),
-IGDB/Steam/PSN/Xbox outbound fetches (SSRF review), logging of sensitive data.
+(nothing else planned; re-run this audit after the next large feature).
 
 ## Dependency audit (`pnpm audit`)
 Totals: 13 critical, 144 high, 206 moderate, 31 low (most are transitive, dev or mobile tooling).
@@ -44,6 +44,8 @@ chain (express-rate-limit, body-parser, path-to-regexp, ip-address, fast-uri, pr
 | C12 | Low | `server/actions` `allowedOrigins` always includes `localhost:3000`, including in production | FIXED |
 | C13 | Low | `set-username` calls `await req.json()` unguarded (malformed body -> 500); `bcrypt.compare` is skipped for unknown emails in credentials login (small timing difference reveals whether an email exists; register already says so explicitly) | FIXED: JSON parse guarded; a dummy bcrypt compare equalizes timing (no dedicated test; timing is not unit-testable reliably) |
 | C14 | Info | Avatar upload: signed URLs are issued only to the signed-in user, path is `<userId>/avatar.<ext>`, type and ext are allowlisted, no SVG. A signed upload URL does not itself enforce size/type, so the Supabase `avatars` bucket should have a file size limit and allowed MIME types set | OPEN (dashboard check, user action) |
+| C15 | Medium (design) | Platform linking does not prove ownership for Steam and Xbox: the user types any SteamID64 / gamertag and we link it, so someone can show another person's public achievements as their own. (The old comment claimed a Steam OpenID flow; none exists.) PSN is fine: it requires the account's NPSSO token | OPEN, needs a spec: Steam via OpenID sign-in; Xbox via a one-time code the user places in their gamertag profile bio, or accept the limitation and label unverified links. Interim: Steam ID format now validated (17 digits) so junk never reaches the Steam API or DB (FIXED, with tests) |
+| C16 | Info | Outbound fetches reviewed (IGDB, Steam, OpenXBL, Google/Discord/Twitch OAuth): all go to fixed hosts; user values are query params via `URL.searchParams`/`encodeURIComponent`; Xbox `xuid` comes from the OpenXBL response, not user input. No SSRF path found. Logs reviewed: no passwords, tokens or hashes logged; push tokens appear in warn logs (low value) | None |
 | C8 | Low | `POST /api/reviews/[id]/like` did not check `isPrivate`/`deletedAt`: anyone who knew a review id could like a private or deleted review and notify its author | FIXED: new likes refused with 404 (removing an existing like still allowed), with tests |
 | C7 | Low | Invalid `?platform=` on the achievements route is cast, not validated; an unknown value reaches Prisma and 500s | Validate against the `ExternalPlatform` enum, return 400 |
 | C5 | Good | No raw SQL in app code (Prisma only); no `dangerouslySetInnerHTML`/`eval`; no real `.env` ever committed (only `.env.example`); rate limiting is referenced in 43 files across `app/api` and `server`; platform tokens encrypted (`token-crypto`) | |

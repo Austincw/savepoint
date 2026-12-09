@@ -15,11 +15,17 @@ import { encryptToken } from "@/lib/token-crypto";
 // ============================================================
 
 // ---- Steam ----
-// Steam linking is done via OpenID. After the OpenID callback,
-// the calling code provides the validated steamId.
+// NOTE: despite older comments, there is no Steam OpenID flow: the user types their
+// SteamID64 and we do NOT verify they own it (see audit finding C15).
 export async function linkSteamAccount(steamId: string): Promise<ActionResult<{ id: string }>> {
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "Not authenticated" };
+
+  // SteamID64 is exactly 17 digits. Reject anything else before it reaches the
+  // Steam API or the database.
+  if (!/^\d{17}$/.test(steamId)) {
+    return { success: false, error: "Steam ID must be the 17-digit number from steamid.io." };
+  }
 
   try {
     // Fetch the player's profile to get their display name
