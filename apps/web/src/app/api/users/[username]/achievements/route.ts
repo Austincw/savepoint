@@ -4,6 +4,7 @@ import { getUserByUsername } from "@/server/queries/users";
 import { getUserAchievementsPage } from "@/server/queries/platform-accounts";
 import type { ExternalPlatform } from "@/generated/prisma/client";
 import { parsePageSize } from "@/lib/pagination";
+import { getSessionUser } from "@/lib/session";
 
 export const runtime = "nodejs";
 
@@ -23,13 +24,19 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 
   const { searchParams } = req.nextUrl;
-  const platform = searchParams.get("platform") as ExternalPlatform | null;
+  const platformParam = searchParams.get("platform")?.toUpperCase() ?? null;
+  if (platformParam && !["STEAM", "PSN", "XBOX"].includes(platformParam)) {
+    return NextResponse.json({ error: "Invalid platform." }, { status: 400 });
+  }
+  const platform = platformParam as ExternalPlatform | null;
   const cursor = searchParams.get("cursor") ?? undefined;
   const limit = parsePageSize(searchParams.get("limit"), 30);
 
+  const viewer = await getSessionUser(req);
+
   const { data, nextCursor } = await getUserAchievementsPage(
     profile.id,
-    { platform: platform ?? undefined, cursor, limit }
+    { platform: platform ?? undefined, cursor, limit, viewerIsOwner: viewer?.id === profile.id }
   );
 
   const items = data.map((ua) => ({

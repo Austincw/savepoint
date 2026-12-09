@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
-import type { ExternalPlatform } from "@/lib/db";
+import type { ExternalPlatform, Prisma } from "@/lib/db";
 
 // ============================================================
 // Platform Account Queries
@@ -46,23 +46,48 @@ export const getAllUserAchievementsForGame = cache(
   }
 );
 
-// Get all user achievements, paginated, optionally filtered by platform
+// Get all user achievements, paginated, optionally filtered by platform.
+//
+// Visibility: unless `viewerIsOwner` is true, only achievements from platforms the
+// user has made public (PlatformAccount.isPublic) are returned, and games the user
+// logged as private are left out. The default is the restrictive one, so a caller
+// that forgets to pass the viewer cannot leak data.
 export async function getUserAchievementsPage(
   userId: string,
   opts: {
     platform?: ExternalPlatform;
     cursor?: string;
     limit?: number;
+    viewerIsOwner?: boolean;
   } = {}
 ) {
   const limit = opts.limit ?? 30;
+  const empty = { data: [], hasMore: false, nextCursor: undefined };
+
+  let achievementFilter: Prisma.AchievementWhereInput | undefined;
+
+  if (opts.viewerIsOwner) {
+    achievementFilter = opts.platform ? { platform: opts.platform } : undefined;
+  } else {
+    const publicAccounts = await prisma.platformAccount.findMany({
+      where: { userId, isPublic: true },
+      select: { platform: true },
+    });
+    const publicPlatforms = publicAccounts.map((a) => a.platform);
+
+    if (opts.platform && !publicPlatforms.includes(opts.platform)) return empty;
+    if (publicPlatforms.length === 0) return empty;
+
+    achievementFilter = {
+      platform: opts.platform ?? { in: publicPlatforms },
+      game: { gameLogs: { none: { userId, isPrivate: true } } },
+    };
+  }
 
   const items = await prisma.userAchievement.findMany({
     where: {
       userId,
-      ...(opts.platform
-        ? { achievement: { platform: opts.platform } }
-        : {}),
+      ...(achievementFilter ? { achievement: achievementFilter } : {}),
     },
     include: {
       achievement: {
