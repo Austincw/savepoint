@@ -1,5 +1,6 @@
-"use server";
-
+// Deliberately NOT a "use server" file: these run only from the job queue
+// (server/jobs/queue.ts). Marking them as Server Actions would expose them
+// as public, unauthenticated endpoints.
 import { prisma } from "@/lib/prisma";
 import {
   getSteamAchievementSchema,

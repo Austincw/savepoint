@@ -22,7 +22,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
   const review = await prisma.review.findUnique({
     where: { id: reviewId },
-    select: { id: true, userId: true, user: { select: { username: true, displayName: true, name: true, avatarUrl: true, image: true } } },
+    select: { id: true, userId: true, isPrivate: true, deletedAt: true, user: { select: { username: true, displayName: true, name: true, avatarUrl: true, image: true } } },
   });
   if (!review) return NextResponse.json({ error: "Review not found." }, { status: 404 });
 
@@ -33,6 +33,12 @@ export async function POST(req: NextRequest, context: RouteContext) {
   if (existing) {
     await prisma.reviewLike.delete({ where: { userId_reviewId: { userId: user.id, reviewId } } });
     return NextResponse.json({ liked: false });
+  }
+
+  // New likes are only allowed on reviews the viewer can actually see. Removing an
+  // existing like (above) stays allowed even if the review has since gone private.
+  if (review.deletedAt || (review.isPrivate && review.userId !== user.id)) {
+    return NextResponse.json({ error: "Review not found." }, { status: 404 });
   }
 
   await prisma.reviewLike.create({ data: { userId: user.id, reviewId } });

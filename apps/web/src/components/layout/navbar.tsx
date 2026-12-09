@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { auth, signOut } from "@/lib/auth";
+import { auth } from "@/lib/auth";
+import { signOutAction } from "@/server/actions/sign-out";
 import { getUserById } from "@/server/queries/users";
 import { Button } from "@/components/ui/button";
 import { NavSearchBox } from "./nav-search-box";
@@ -166,12 +167,7 @@ export async function Navbar() {
                     <DropdownMenuSeparator />
 
                     <DropdownMenuItem asChild variant="destructive">
-                      <form
-                        action={async () => {
-                          "use server";
-                          await signOut({ redirectTo: "/" });
-                        }}
-                      >
+                      <form action={signOutAction}>
                         <button type="submit" className="flex w-full items-center gap-2">
                           <LogOutIcon className="size-4" />
                           Sign out

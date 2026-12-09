@@ -1,3 +1,4 @@
+import { safeHttpUrl } from "@/lib/safe-url";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -138,6 +139,7 @@ export default async function ProfilePage({ params, searchParams }: ProfilePageP
   const logPage = buildPaginatedResult(gameLogs, PROFILE_LOGS_PAGE_SIZE);
   const avatarSrc = user.avatarUrl ?? user.image;
   const displayName = user.displayName ?? user.name ?? user.username ?? "User";
+  const website = safeHttpUrl(user.website);
 
   return (
     <>
@@ -227,15 +229,15 @@ export default async function ProfilePage({ params, searchParams }: ProfilePageP
                   {user.location}
                 </span>
               )}
-              {user.website && (
+              {website && (
                 <a
-                  href={user.website}
+                  href={website}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-1 hover:text-primary transition-colors"
                 >
                   <LinkIcon className="size-3.5" />
-                  {user.website.replace(/^https?:\/\//, "")}
+                  {website.replace(/^https?:\/\//, "")}
                 </a>
               )}
               <span className="flex items-center gap-1">

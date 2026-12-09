@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { refreshGameRatingStats } from "@/server/igdb/sync";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { httpUrlSchema } from "@/lib/safe-url";
 import { invalidateUser } from "@/lib/cache";
 import { createServiceClient, STORAGE_BUCKETS, getStorageUrl } from "@/lib/supabase";
 import type { ActionResult } from "./log-game";
@@ -47,7 +48,7 @@ const profileSchema = z.object({
   // Accepting arbitrary URLs here would allow users to set any external URL as their
   // avatar, creating a potential SSRF surface if the URL is ever fetched server-side.
   location: z.string().max(60).trim().optional().nullable(),
-  website: z.string().url().max(200).optional().nullable(),
+  website: httpUrlSchema.optional().nullable(),
 });
 
 export type UpdateProfileInput = z.infer<typeof profileSchema>;

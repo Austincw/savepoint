@@ -50,6 +50,7 @@ export default async function UserAchievementsPage({
   const { data: achievements, hasMore } = await getUserAchievementsPage(user.id, {
     platform: platformFilter,
     limit: 48,
+    viewerIsOwner: isOwnProfile,
   });
 
   const displayName = user.displayName ?? user.name ?? username;
