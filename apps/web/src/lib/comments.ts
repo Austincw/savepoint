@@ -106,3 +106,60 @@ export function applyVote(
 export function shouldNotifyUpvote(next: VoteValue, notifiedAt: Date | null): boolean {
   return next === 1 && notifiedAt === null;
 }
+
+// ---- API shape ----
+
+export interface CommentAuthorRow {
+  username: string | null;
+  displayName: string | null;
+  name: string | null;
+  avatarUrl: string | null;
+  image: string | null;
+}
+
+export interface CommentWithRelations extends CommentRow {
+  user: CommentAuthorRow;
+  votes?: { value: number }[]; // the viewer's own vote only (empty/absent when signed out)
+  _count?: { replies: number }; // live (non-deleted) replies
+  replies?: CommentWithRelations[];
+}
+
+export interface ApiComment {
+  id: string;
+  body: string | null;
+  isDeleted: boolean;
+  collapsed: boolean;
+  createdAt: string;
+  score: number;
+  myVote: VoteValue;
+  replyCount: number;
+  author: { username: string | null; displayName: string | null; avatarUrl: string | null } | null;
+  replies?: ApiComment[];
+}
+
+// The only place a database comment becomes an API response. Whitelists fields, so
+// internals (userId, deletedAt, vote rows of other users) can never leak by accident.
+export function toApiComment(row: CommentWithRelations): ApiComment {
+  const shown = presentComment(row);
+  const vote = row.votes?.[0]?.value;
+
+  return {
+    id: row.id,
+    body: shown.body,
+    isDeleted: shown.isDeleted,
+    collapsed: shown.collapsed,
+    createdAt: row.createdAt.toISOString(),
+    score: row.score,
+    myVote: vote === 1 || vote === -1 ? vote : 0,
+    replyCount: row._count?.replies ?? 0,
+    // A deleted comment shows no author, so "[deleted]" really is anonymous
+    author: shown.isDeleted
+      ? null
+      : {
+          username: row.user.username,
+          displayName: row.user.displayName ?? row.user.name,
+          avatarUrl: row.user.avatarUrl ?? row.user.image,
+        },
+    ...(row.replies ? { replies: row.replies.map(toApiComment) } : {}),
+  };
+}

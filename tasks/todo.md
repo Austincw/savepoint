@@ -25,7 +25,7 @@ Legend: S = 1-2 files, M = 3-5 files. Verify with (from apps/web):
 - [x] Tests, typecheck, lint, build green; review page works on dev; migration applied to dev only. (2026-12-09, awaiting user go-ahead for Phase 2)
 
 ## Phase 2: API
-- [ ] **T5 (M): Read API**: `GET /api/reviews/:id/comments`, `GET /api/comments/:id/replies`
+- [x] **T5 (M): Read API**: `GET /api/reviews/:id/comments`, `GET /api/comments/:id/replies`
   - Acceptance: cursor-paginated, top-level newest first with `replyCount` + first 3 replies, replies oldest first; `myVote` for signed-in viewers; 404 per visibility rules; `excludeUserIds` parameter in the query layer; flag off -> 404.
   - Verify: route tests (public/private/deleted x author/other/signed-out, pagination, flag off).
   - Files: `server/queries/comments.ts`, two route files (+tests)

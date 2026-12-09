@@ -7,6 +7,7 @@ import {
   presentComment,
   resolveParent,
   shouldNotifyUpvote,
+  toApiComment,
   visibleTopLevel,
   type VoteValue,
 } from "./comments";
@@ -162,5 +163,81 @@ describe("shouldNotifyUpvote", () => {
     expect(shouldNotifyUpvote(1, new Date())).toBe(false);
     expect(shouldNotifyUpvote(0, null)).toBe(false);
     expect(shouldNotifyUpvote(-1, null)).toBe(false);
+  });
+});
+
+describe("toApiComment", () => {
+  const user = {
+    username: "alice",
+    displayName: "Alice A",
+    name: "Alice Account",
+    avatarUrl: "https://example.com/a.png",
+    image: "https://example.com/oauth.png",
+  };
+  const row = {
+    id: "c1",
+    body: "hello",
+    deletedAt: null as Date | null,
+    score: 3,
+    createdAt: new Date("2026-12-01T10:00:00Z"),
+    userId: "u1",
+    user,
+  };
+
+  it("maps a live comment, including the viewer's own vote and reply count", () => {
+    expect(
+      toApiComment({ ...row, votes: [{ value: 1 }], _count: { replies: 2 } })
+    ).toEqual({
+      id: "c1",
+      body: "hello",
+      isDeleted: false,
+      collapsed: false,
+      createdAt: "2026-12-01T10:00:00.000Z",
+      score: 3,
+      myVote: 1,
+      replyCount: 2,
+      author: { username: "alice", displayName: "Alice A", avatarUrl: "https://example.com/a.png" },
+    });
+  });
+
+  it("defaults to no vote and no replies, and falls back to name/image for the author", () => {
+    const mapped = toApiComment({
+      ...row,
+      user: { ...user, displayName: null, avatarUrl: null },
+    });
+
+    expect(mapped.myVote).toBe(0);
+    expect(mapped.replyCount).toBe(0);
+    expect(mapped.author).toEqual({
+      username: "alice",
+      displayName: "Alice Account",
+      avatarUrl: "https://example.com/oauth.png",
+    });
+  });
+
+  it("hides both the body and the author of a deleted comment", () => {
+    const mapped = toApiComment({ ...row, deletedAt: new Date() });
+
+    expect(mapped.body).toBeNull();
+    expect(mapped.author).toBeNull();
+    expect(mapped.isDeleted).toBe(true);
+  });
+
+  it("never leaks internal fields such as userId or deletedAt", () => {
+    const mapped = toApiComment(row) as unknown as Record<string, unknown>;
+
+    expect(mapped).not.toHaveProperty("userId");
+    expect(mapped).not.toHaveProperty("deletedAt");
+    expect(mapped).not.toHaveProperty("user");
+  });
+
+  it("maps nested replies the same way", () => {
+    const mapped = toApiComment({
+      ...row,
+      _count: { replies: 1 },
+      replies: [{ ...row, id: "c2", body: "reply" }],
+    });
+
+    expect(mapped.replies?.[0]).toMatchObject({ id: "c2", body: "reply" });
   });
 });
