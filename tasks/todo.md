@@ -46,15 +46,15 @@ Legend: S = 1-2 files, M = 3-5 files. Verify with (from apps/web):
 - [x] Full API covered by tests (252 total); create/reply/read/cascade and vote/concurrency verified against the dev database; lint/typecheck/build green. (2026-12-09, awaiting user go-ahead for Phase 3)
 
 ## Phase 3: UI
-- [ ] **T9 (M): Thread UI (read-only)** on the review page
+- [x] **T9 (M): Thread UI (read-only)** on the review page
   - Acceptance: server-rendered top-level comments with replies, "load more replies"/"load more" buttons using the API cursors, "[deleted]" placeholder, collapsed low-score comments ("show"), nothing rendered when flag off, signed-out users can read.
   - Verify: component test for thread shaping render; manual on dev.
   - Files: `components/review/comment-thread.tsx`, `comment-item.tsx`, `app/(app)/reviews/[id]/page.tsx`
-- [ ] **T10 (M): Composer, reply, delete**
+- [x] **T10 (M): Composer, reply, delete**
   - Acceptance: signed-in composer with live character counter and error toasts; reply box one level; delete own comment with confirm; optimistic add; signed-out shows a sign-in prompt.
   - Verify: manual click-through; lint-clean (no setState-in-effect).
   - Files: `components/review/comment-composer.tsx`, `comment-item.tsx`, `comment-thread.tsx`
-- [ ] **T11 (S): Vote buttons**
+- [x] **T11 (S): Vote buttons**
   - Acceptance: up arrow always (flag on), down arrow only when downvotes flag on; optimistic score; own comments disabled; signed-out prompts sign-in.
   - Verify: manual; flag-off view shows no down arrow.
   - Files: `components/review/comment-vote.tsx`, `comment-item.tsx`

@@ -239,6 +239,7 @@ describe("POST /api/reviews/[id]/comments", () => {
       isDeleted: false,
       score: 0,
       myVote: 0,
+      isMine: true,
       replyCount: 0,
       author: { username: "viewer", displayName: "Viewer V" },
     });

@@ -132,6 +132,7 @@ export interface ApiComment {
   createdAt: string;
   score: number;
   myVote: VoteValue;
+  isMine: boolean; // true only for the signed-in viewer's own live comments
   replyCount: number;
   author: { username: string | null; displayName: string | null; avatarUrl: string | null } | null;
   replies?: ApiComment[];
@@ -139,7 +140,7 @@ export interface ApiComment {
 
 // The only place a database comment becomes an API response. Whitelists fields, so
 // internals (userId, deletedAt, vote rows of other users) can never leak by accident.
-export function toApiComment(row: CommentWithRelations): ApiComment {
+export function toApiComment(row: CommentWithRelations, viewerId?: string | null): ApiComment {
   const shown = presentComment(row);
   const vote = row.votes?.[0]?.value;
 
@@ -151,6 +152,7 @@ export function toApiComment(row: CommentWithRelations): ApiComment {
     createdAt: row.createdAt.toISOString(),
     score: row.score,
     myVote: vote === 1 || vote === -1 ? vote : 0,
+    isMine: !shown.isDeleted && !!viewerId && row.userId === viewerId,
     replyCount: row._count?.replies ?? 0,
     // A deleted comment shows no author, so "[deleted]" really is anonymous
     author: shown.isDeleted
@@ -160,6 +162,6 @@ export function toApiComment(row: CommentWithRelations): ApiComment {
           displayName: row.user.displayName ?? row.user.name,
           avatarUrl: row.user.avatarUrl ?? row.user.image,
         },
-    ...(row.replies ? { replies: row.replies.map(toApiComment) } : {}),
+    ...(row.replies ? { replies: row.replies.map((r) => toApiComment(r, viewerId)) } : {}),
   };
 }

@@ -73,7 +73,7 @@ export async function getTopLevelComments(
     page.items.map((c) => ({ ...c, replyCount: c._count.replies }))
   );
 
-  return { data: visible.map(toApiComment), nextCursor: page.nextCursor };
+  return { data: visible.map((c) => toApiComment(c, viewerId)), nextCursor: page.nextCursor };
 }
 
 // Live replies to one top-level comment, oldest first.
@@ -94,7 +94,7 @@ export async function getReplies(parentId: string, opts: ReadOptions): Promise<C
   });
 
   const page = buildPaginatedResult(rows, limit);
-  return { data: page.items.map(toApiComment), nextCursor: page.nextCursor };
+  return { data: page.items.map((c) => toApiComment(c, viewerId)), nextCursor: page.nextCursor };
 }
 
 // Just what the routes need to authorize a request about one comment.

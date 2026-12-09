@@ -5,7 +5,10 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canViewReview } from "@/lib/review-access";
 import { getReviewById } from "@/server/queries/reviews";
+import { commentDownvotesEnabled, commentsEnabled } from "@/lib/feature-flags";
+import { getTopLevelComments } from "@/server/queries/comments";
 import { ReviewCard } from "@/components/review/review-card";
+import { CommentSection } from "@/components/review/comment-section";
 import { ArrowLeftIcon } from "lucide-react";
 
 interface ReviewPageProps {
@@ -36,6 +39,11 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
       }))
     : false;
 
+  // Comments are hidden entirely (no section, no requests) while the flag is off
+  const initialComments = commentsEnabled()
+    ? await getTopLevelComments(review.id, { limit: 20, viewerId })
+    : null;
+
   return (
     <div className="mx-auto max-w-2xl px-4 sm:px-6 py-8 flex flex-col gap-6">
       <Link
@@ -51,6 +59,15 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
         viewerLiked={viewerLiked}
         isAuthenticated={!!viewerId}
       />
+
+      {initialComments && (
+        <CommentSection
+          reviewId={review.id}
+          initial={initialComments}
+          isAuthenticated={!!viewerId}
+          downvotesEnabled={commentDownvotesEnabled()}
+        />
+      )}
     </div>
   );
 }

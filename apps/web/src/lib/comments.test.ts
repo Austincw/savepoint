@@ -195,9 +195,30 @@ describe("toApiComment", () => {
       createdAt: "2026-12-01T10:00:00.000Z",
       score: 3,
       myVote: 1,
+      isMine: false,
       replyCount: 2,
       author: { username: "alice", displayName: "Alice A", avatarUrl: "https://example.com/a.png" },
     });
+  });
+
+  it("marks the viewer's own comments (and only those) as isMine", () => {
+    expect(toApiComment(row, "u1").isMine).toBe(true);
+    expect(toApiComment(row, "someone-else").isMine).toBe(false);
+    expect(toApiComment(row, null).isMine).toBe(false);
+    expect(toApiComment(row).isMine).toBe(false);
+  });
+
+  it("never reports a deleted comment as the viewer's own", () => {
+    expect(toApiComment({ ...row, deletedAt: new Date() }, "u1").isMine).toBe(false);
+  });
+
+  it("passes the viewer down to nested replies", () => {
+    const mapped = toApiComment(
+      { ...row, replies: [{ ...row, id: "c2", userId: "u2" }, { ...row, id: "c3", userId: "u1" }] },
+      "u1"
+    );
+
+    expect(mapped.replies?.map((r) => r.isMine)).toEqual([false, true]);
   });
 
   it("defaults to no vote and no replies, and falls back to name/image for the author", () => {

@@ -85,6 +85,14 @@ describe("getTopLevelComments", () => {
     expect(result.data[0]).toMatchObject({ body: null, isDeleted: true, author: null });
   });
 
+  it("marks the viewer's own comments", async () => {
+    mocks.findMany.mockResolvedValue([row("c2", { userId: "viewer" }), row("c1")]);
+
+    const result = await getTopLevelComments("r1", { limit: 10, viewerId: "viewer" });
+
+    expect(result.data.map((c) => c.isMine)).toEqual([true, false]);
+  });
+
   it("returns a cursor when more comments exist, based on the last returned row", async () => {
     mocks.findMany.mockResolvedValue([row("c3"), row("c2"), row("c1")]); // limit 2 -> 3 rows
 

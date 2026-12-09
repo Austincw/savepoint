@@ -119,5 +119,5 @@ export async function POST(req: NextRequest, context: RouteContext) {
     });
   }
 
-  return NextResponse.json({ data: toApiComment(comment) }, { status: 201 });
+  return NextResponse.json({ data: toApiComment(comment, user.id) }, { status: 201 });
 }
