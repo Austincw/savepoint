@@ -128,3 +128,6 @@ No global coverage target.
 ## Open Questions
 None blocking. Answered 2026-12-09: voting model (both directions behind a flag), 1000-character limit, sort order, 20 comments/user/hour starting limit.
 Anti-spam beyond that limit is a separate later module (see capability map).
+
+## Decision log
+- 2026-12-09 (owner): soft-deleted comments keep their text in the database indefinitely, for moderation. Hidden from every API response. Revisit before launch of the privacy policy or moderation tool.
