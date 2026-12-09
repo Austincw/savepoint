@@ -47,17 +47,27 @@ const nextConfig: NextConfig = {
   },
 
   async headers() {
-    // CSP ships as Report-Only first: Next.js inline scripts need 'unsafe-inline'
-    // until nonces are wired up, and a wrong enforced policy would break pages.
-    // Check the browser console on the dev site, then switch to enforcing.
+    // Vercel's preview toolbar/comments widget embeds vercel.live. Only allow it on
+    // preview deployments (VERCEL_ENV is "preview"); production stays strict.
+    const isPreview = process.env.VERCEL_ENV === "preview";
+    const live = isPreview ? " https://vercel.live" : "";
+    const liveConnect = isPreview
+      ? " https://vercel.live wss://*.pusher.com https://*.pusher.com"
+      : "";
+
+    // Next.js inline scripts need 'unsafe-inline' until nonces are wired up. The
+    // directives that matter most here are frame-ancestors, object-src, base-uri
+    // and form-action.
     const csp = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline'" +
-        (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
-      "style-src 'self' 'unsafe-inline'",
+        (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "") +
+        live,
+      "style-src 'self' 'unsafe-inline'" + live,
       "img-src 'self' data: blob: https:",
-      "font-src 'self' data:",
-      "connect-src 'self'",
+      "font-src 'self' data:" + (isPreview ? " https://vercel.live https://assets.vercel.com" : ""),
+      "connect-src 'self'" + liveConnect,
+      "frame-src 'self'" + live,
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -68,7 +78,7 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: [
-          { key: "Content-Security-Policy-Report-Only", value: csp },
+          { key: "Content-Security-Policy", value: csp },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
