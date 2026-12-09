@@ -4,9 +4,10 @@ Scope covered: `pnpm audit` on the committed lockfile, plus a targeted code scan
 `apps/web` (API routes, server actions, proxy, next.config, secrets in git history).
 Second pass added: ownership checks on review/list/notification routes, mobile refresh-token
 rotation, privacy on public profile routes.
-Scope NOT yet covered: ownership checks on the remaining mutation routes (logs, platform-accounts,
-lists root, likes, follow), CSRF/origin checks on custom routes, upload/avatar handling,
-Auth.js cookie/session settings, OAuth account-linking behavior.
+Third pass added: ownership checks on logs, platform-accounts, lists, likes, follow, achievements sync
+(all fine except C8 below).
+Scope NOT yet covered: CSRF/origin checks on custom routes, upload/avatar handling,
+Auth.js cookie/session settings, OAuth account-linking behavior, remaining routes without schema validation (C4).
 
 ## Dependency audit (`pnpm audit`)
 Totals: 13 critical, 144 high, 206 moderate, 31 low (most are transitive, dev or mobile tooling).
@@ -36,6 +37,7 @@ chain (express-rate-limit, body-parser, path-to-regexp, ip-address, fast-uri, pr
 | C3 | Info | Routes without a session helper are public reads or auth endpoints (search, games, check-username, register, mobile auth, followers/following/achievements). All use `withRateLimit` | Verify the followers/following/achievements routes respect `isPrivate` (not yet checked) |
 | C4 | Info | Many routes have no schema validation (only query params, `cursor`, `platform` cast without check, e.g. achievements route `as ExternalPlatform`) | Validate enums/params with zod at the boundary |
 | C6 | Medium | Privacy leak: `getUserAchievementsPage` (`server/queries/platform-accounts.ts`) has no viewer/privacy filter. Public `/api/users/[username]/achievements` and the achievements page list earned achievements with game titles even for games whose log is `isPrivate` | Characterization test first, then hide achievements for games the owner only logged privately (when viewer is not the owner) |
+| C8 | Low | `POST /api/reviews/[id]/like` did not check `isPrivate`/`deletedAt`: anyone who knew a review id could like a private or deleted review and notify its author | FIXED: new likes refused with 404 (removing an existing like still allowed), with tests |
 | C7 | Low | Invalid `?platform=` on the achievements route is cast, not validated; an unknown value reaches Prisma and 500s | Validate against the `ExternalPlatform` enum, return 400 |
 | C5 | Good | No raw SQL in app code (Prisma only); no `dangerouslySetInnerHTML`/`eval`; no real `.env` ever committed (only `.env.example`); rate limiting is referenced in 43 files across `app/api` and `server`; platform tokens encrypted (`token-crypto`) | |
 
@@ -49,6 +51,7 @@ chain (express-rate-limit, body-parser, path-to-regexp, ip-address, fast-uri, pr
   Google/credentials login with Next 16.5 + beta.32.
 - C1: security headers added (CSP is Report-Only for now; others enforced).
 - C2: `sync-achievements.ts` is no longer a `"use server"` file.
+- C6 FIXED (tests first): non-owners only see achievements from platforms with `isPublic` and for games not logged privately; default is restrictive. C7 FIXED: invalid `?platform=` returns 400.
 - Verified: ownership checks present on `reviews/[id]`, `lists/[id]/entries`, notifications;
   mobile refresh tokens are SHA-256 hashed, single-use, rotated atomically.
 
