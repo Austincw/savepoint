@@ -13,14 +13,16 @@ Schema exists but has no API or UI: `Comment`, `CommentLike`, notification types
 | Module id | Responsibility | Depends on |
 |---|---|---|
 | review-comments | Threaded or flat comments on reviews; like a comment; delete own comment; comment notifications | — (data model exists) |
+| notification-settings | Per-user control over which notifications are created and whether they also push (per type, per channel); the `/settings/notifications` page | review-comments |
 | safety | Block and mute users; report a review/comment/user; blocked users' content hidden everywhere; rate limits and length caps | review-comments |
 | mentions | `@username` in reviews and comments links to the profile and sends a `MENTIONED` notification | review-comments, safety (respect blocks) |
 | friends-activity | "Friends who played / rated this" on a game page; "popular with people you follow" row | — (uses existing follows and logs) |
 | discover-people | Suggested people to follow (mutual follows, similar taste); search users already exists | friends-activity |
 
-Build order: review-comments → safety → mentions → friends-activity → discover-people
+Build order: review-comments → notification-settings → safety → mentions → friends-activity → discover-people
 
 ## Why this order
+- `notification-settings` goes right after comments: comments add three notification types users cannot opt out of today, so it ships before comments go live in production.
 - Comments are the biggest missing piece (schema and notification types already exist) and the first place users can interact with each other's words.
 - `safety` comes straight after comments, before more social surface is added, because any place users can write to each other needs block/report. Ship these two together if possible.
 - `mentions` needs both (it creates notifications from user text, so it must respect blocks).
@@ -36,7 +38,8 @@ Build order: review-comments → safety → mentions → friends-activity → di
 2. Comments: one level of replies. Spoiler filters and a harsh-language filter are planned later (language filter likely its own moderation track).
 3. `safety` (block/report) is required before comments go live on production.
 4. Reports are stored in the DB and reviewed by the owner; a moderation tool is a later discussion.
-5. Comment reactions: up/down votes with a single signed score; both built, behind a server flag (on in dev/preview, production default decided at launch). Anti-spam is its own later module.
+5. (2026-12-09) Added module `notification-settings` after `review-comments`: per-type, per-channel (in-app, push) preferences enforced in `createNotification`; email channel later when there is a domain.
+6. Comment reactions: up/down votes with a single signed score; both built, behind a server flag (on in dev/preview, production default decided at launch). Anti-spam is its own later module.
 
 ## Questions (answered above)
 1. Is the module list right? Anything you want added (e.g. direct messages, groups/clubs, game-night/co-op invites) or cut?
