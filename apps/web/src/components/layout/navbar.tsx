@@ -58,7 +58,7 @@ export async function Navbar() {
   return (
     <header className="sticky top-0 z-50 w-full bg-card/80 backdrop-blur-md border-b border-border">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-14 items-center gap-4">
+        <div className="flex h-14 items-center gap-2 sm:gap-4">
           {/* Logo */}
           <Link
             href="/"
@@ -96,12 +96,12 @@ export async function Navbar() {
           </nav>
 
           {/* Search bar — center */}
-          <div className="flex-1 flex justify-center px-4">
+          <div className="flex-1 min-w-0 flex justify-center px-0 sm:px-4">
             <NavSearchBox />
           </div>
 
           {/* Right side */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {user ? (
               <>
                 {/* Notification bell */}
@@ -183,7 +183,10 @@ export async function Navbar() {
                   <Link href="/login">Sign in</Link>
                 </Button>
                 <Button size="sm" asChild>
-                  <Link href="/register">Create account</Link>
+                  <Link href="/register">
+                    <span className="sm:hidden">Sign up</span>
+                    <span className="hidden sm:inline">Create account</span>
+                  </Link>
                 </Button>
               </>
             )}
