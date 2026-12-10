@@ -99,6 +99,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
   if (parentRow && parentRow.userId !== user.id && (await isBlockedEitherWay(user.id, parentRow.userId))) {
     return NextResponse.json({ error: "Comment not found." }, { status: 404 });
   }
+  // A reply to a reply lands in the top-level comment's thread, so that author counts too
+  if (parentRow?.parentId) {
+    const top = await getCommentContext(parentRow.parentId);
+    if (top && top.userId !== user.id && (await isBlockedEitherWay(user.id, top.userId))) {
+      return NextResponse.json({ error: "Comment not found." }, { status: 404 });
+    }
+  }
 
   const comment = await prisma.comment.create({
     data: { userId: user.id, reviewId, body: text.body, parentId: parent.parentId },

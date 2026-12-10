@@ -50,6 +50,14 @@ const limiters = {
     analytics: true,
   }),
 
+  // Reports: 10 per day per user, so reporting cannot be used to harass or flood
+  reports: new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(10, "1 d"),
+    prefix: "rl:reports",
+    analytics: true,
+  }),
+
   // New comments and replies: 20 per hour per user (starting anti-spam cap)
   comments: new Ratelimit({
     redis,

@@ -8,7 +8,7 @@
 ## Phase 2: APIs and enforcement
 - [x] **S4 (M)** Block/mute endpoints (idempotent; block removes follows both ways) + `GET /api/users/me/blocks`
 - [x] **S5 (L)** Enforce: comment reads, create/reply/vote, notifications, follow, likes, feed (a test per rule)
-- [ ] **S6 (M)** `POST /api/reports` (snapshot of the content, one per reporter+item) + list/handle scripts
+- [x] **S6 (M)** `POST /api/reports` (snapshot of the content, one per reporter+item) + list/handle scripts
 - [ ] **Checkpoint B**: full API tested incl. real-database flow; review with owner
 
 ## Phase 3: UI

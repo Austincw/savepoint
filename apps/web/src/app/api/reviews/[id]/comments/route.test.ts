@@ -386,5 +386,26 @@ describe("POST /api/reviews/[id]/comments", () => {
 
     expect(mocks.isBlockedEitherWay).not.toHaveBeenCalled();
   });
+
+  it("is a 404 when replying to a reply inside a thread started by someone blocked either way", async () => {
+    const row = (over: Record<string, unknown>) => ({
+      id: "x",
+      reviewId: "review-1",
+      deletedAt: null,
+      review: { userId: "author", isPrivate: false, deletedAt: null },
+      ...over,
+    });
+    mocks.getCommentContext.mockImplementation(async (id: string) =>
+      id === "reply-1"
+        ? row({ id: "reply-1", userId: "friendly", parentId: "top-1" })
+        : row({ id: "top-1", userId: "blocker", parentId: null })
+    );
+    mocks.isBlockedEitherWay.mockImplementation(async (_a: string, b: string) => b === "blocker");
+
+    const res = await post({ body: "hi", parentId: "reply-1" });
+
+    expect(res.status).toBe(404);
+    expect(mocks.commentCreate).not.toHaveBeenCalled();
+  });
 });
 
