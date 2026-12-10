@@ -55,6 +55,11 @@ model User {
   activities          Activity[]
   notifications       Notification[]
   notificationPreferences NotificationPreference[]
+  blocksMade   UserBlock[] @relation("BlocksMade")
+  blockedBy    UserBlock[] @relation("BlockedBy")
+  mutesMade    UserMute[]  @relation("MutesMade")
+  mutedBy      UserMute[]  @relation("MutedBy")
+  reportsMade  Report[]    @relation("ReportsMade")
   platformAccounts    PlatformAccount[]
   userAchievements    UserAchievement[]
 
@@ -631,6 +636,78 @@ model Notification {
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isRead, createdAt(sort: Desc)])
+}
+
+// ============================================================
+// SAFETY: block, mute, report
+// ============================================================
+
+// A blocks B. Interaction is cut in both directions; B is never told.
+model UserBlock {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("BlocksMade", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockedBy", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+// A mutes B: A stops seeing B's comments and getting B's notifications. One-way and quiet.
+model UserMute {
+  muterId   String
+  mutedId   String
+  createdAt DateTime @default(now())
+
+  muter User @relation("MutesMade", fields: [muterId], references: [id], onDelete: Cascade)
+  muted User @relation("MutedBy", fields: [mutedId], references: [id], onDelete: Cascade)
+
+  @@id([muterId, mutedId])
+  @@index([mutedId])
+}
+
+enum ReportTargetType {
+  COMMENT
+  REVIEW
+  USER
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  SEXUAL
+  SPOILER
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  HANDLED
+  DISMISSED
+}
+
+// A user flagging a comment, review or user. The target is polymorphic (no foreign key) so a
+// report survives the content being deleted; `snapshot` keeps what was reported.
+model Report {
+  id             String           @id @default(cuid())
+  reporterId     String
+  targetType     ReportTargetType
+  targetId       String
+  targetUserId   String?          // Author of the reported content (or the reported user)
+  reason         ReportReason
+  details        String?
+  snapshot       Json?
+  status         ReportStatus     @default(OPEN)
+  createdAt      DateTime         @default(now())
+  handledAt      DateTime?
+
+  reporter User @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([reporterId, targetType, targetId])
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
 }
 
 // Per-user choice of which notifications to receive. A row exists only where the user

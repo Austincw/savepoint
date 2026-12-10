@@ -1,6 +1,6 @@
 # Spec: safety (block, mute, report) — V1
 
-Status: DRAFT (awaiting owner review). Module of `spec/capability-map.md`. Depends on: review-comments, notification-settings.
+Status: APPROVED 2026-12-10 (owner). Module of `spec/capability-map.md`. Depends on: review-comments, notification-settings.
 Required before comments (`COMMENTS_ENABLED`) are switched on in production.
 
 ## Objective
@@ -76,8 +76,8 @@ a real-database check of the block/unblock/follow-removal flow and the comment f
 Moderation tool and automatic actions (auto-hide after N reports, shadow bans, appeals); hiding public profiles from blocked users;
 direct messages; blocking by device or IP; reporting lists or games; emailing reporters or reported users (no domain yet); spam and language filters.
 
-## Open Questions
-1. Is a silent block right (blocked person is never told), or do you want them to see "you can't comment here"? (Recommended: silent.)
-2. Should mute also hide the person's reviews from your feed? (Recommended: not in V1.)
-3. Is a command-line script enough for reading reports in V1, or do you want a simple read-only page for you only? (Recommended: script.)
-4. Are the five report reasons right?
+## Decisions (owner, 2026-12-10)
+1. Blocks are silent. 2. Mute stays comments + notifications only (fuller muting later). 3. A command-line script is enough to read reports in V1. 4. Report reasons stay as listed.
+
+## Backlog (not V1)
+- **Spoiler auto-flag:** when enough different users report a review as a spoiler, automatically set the review's `hasSpoilers` so it is hidden behind the spoiler warning, instead of a moderator handling it. Backend feature for later; the report data model already records the reason per report, and `Review.hasSpoilers` exists. Needs a threshold decision and a way for the author to contest it.
