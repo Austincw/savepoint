@@ -11,6 +11,7 @@
  */
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { terminalSafe } from "../src/lib/terminal-safe";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -19,8 +20,9 @@ if (!url) {
 }
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 
+// Everything users wrote is escaped before it reaches the terminal
 const clip = (text: unknown, max = 400) => {
-  const s = typeof text === "string" ? text : JSON.stringify(text);
+  const s = terminalSafe(text);
   return s.length > max ? `${s.slice(0, max)}…` : s;
 };
 
@@ -37,14 +39,14 @@ async function list(all: boolean) {
 
   const ids = [...new Set(reports.flatMap((r) => [r.reporterId, r.targetUserId].filter(Boolean) as string[]))];
   const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, username: true } });
-  const name = (id: string | null) => (id ? `@${users.find((u) => u.id === id)?.username ?? id}` : "(unknown)");
+  const name = (id: string | null) => (id ? `@${terminalSafe(users.find((u) => u.id === id)?.username ?? id)}` : "(unknown)");
 
   for (const r of reports) {
     const same = reports.filter((o) => o.targetType === r.targetType && o.targetId === r.targetId).length;
     console.log("─".repeat(72));
     console.log(`${r.id}  ${r.status}  ${r.createdAt.toISOString().slice(0, 16).replace("T", " ")}`);
     console.log(`${r.targetType} ${r.targetId}  by ${name(r.targetUserId)}  reported by ${name(r.reporterId)}  (${same} report${same === 1 ? "" : "s"} on this item)`);
-    console.log(`Reason: ${r.reason}${r.details ? `  —  ${r.details}` : ""}`);
+    console.log(`Reason: ${r.reason}${r.details ? `  —  ${clip(r.details, 600)}` : ""}`);
     console.log(`Content: ${clip(r.snapshot)}`);
   }
   console.log("─".repeat(72));

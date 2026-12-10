@@ -31,17 +31,24 @@ export async function POST(req: NextRequest) {
   const target = await resolveReportTarget(targetType, targetId, user.id);
   if (!target.ok) return NextResponse.json({ error: target.error }, { status: target.status });
 
+  const fresh = {
+    targetUserId: target.targetUserId,
+    reason,
+    details: details ?? null,
+    snapshot: target.snapshot as object,
+  };
+
+  // A report you made earlier that was already handled or dismissed is reopened with what
+  // the content says now (otherwise one dismissal would silence you about that item forever).
+  await prisma.report.updateMany({
+    where: { reporterId: user.id, targetType, targetId, status: { not: "OPEN" } },
+    data: { ...fresh, status: "OPEN", handledAt: null, createdAt: new Date() },
+  });
+
+  // Otherwise one open report per reporter and item; repeating it changes nothing
   await prisma.report.upsert({
     where: { reporterId_targetType_targetId: { reporterId: user.id, targetType, targetId } },
-    create: {
-      reporterId: user.id,
-      targetType,
-      targetId,
-      targetUserId: target.targetUserId,
-      reason,
-      ...(details ? { details } : {}),
-      snapshot: target.snapshot as object,
-    },
+    create: { reporterId: user.id, targetType, targetId, ...fresh, ...(details ? {} : { details: undefined }) },
     update: {},
   });
 

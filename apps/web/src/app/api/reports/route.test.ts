@@ -6,12 +6,13 @@ const mocks = vi.hoisted(() => ({
   limit: vi.fn(),
   resolve: vi.fn(),
   upsert: vi.fn(),
+  updateMany: vi.fn(),
 }));
 
 vi.mock("@/lib/session", () => ({ getSessionUser: mocks.session }));
 vi.mock("@/lib/ratelimit", () => ({ withRateLimit: mocks.limit }));
 vi.mock("@/server/safety/reports", () => ({ resolveReportTarget: mocks.resolve }));
-vi.mock("@/lib/prisma", () => ({ prisma: { report: { upsert: mocks.upsert } } }));
+vi.mock("@/lib/prisma", () => ({ prisma: { report: { upsert: mocks.upsert, updateMany: mocks.updateMany } } }));
 
 import { POST } from "./route";
 
@@ -25,6 +26,7 @@ describe("POST /api/reports", () => {
     mocks.limit.mockResolvedValue(null);
     mocks.resolve.mockResolvedValue({ ok: true, targetUserId: "spammer", snapshot: { body: "buy" } });
     mocks.upsert.mockResolvedValue({});
+    mocks.updateMany.mockResolvedValue({ count: 0 });
   });
 
   it("requires sign-in", async () => {
@@ -92,4 +94,39 @@ describe("POST /api/reports", () => {
     expect(args.create.reporterId).toBe("viewer");
     expect(args.create).not.toHaveProperty("status");
   });
+
+  it("reopens a closed report with fresh details instead of ignoring the new one", async () => {
+    mocks.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await post(valid);
+
+    expect(res.status).toBe(201);
+    expect(mocks.updateMany).toHaveBeenCalledWith({
+      where: {
+        reporterId: "viewer",
+        targetType: "COMMENT",
+        targetId: "c1",
+        status: { not: "OPEN" },
+      },
+      data: expect.objectContaining({
+        status: "OPEN",
+        handledAt: null,
+        reason: "SPAM",
+        details: "buy now",
+        snapshot: { body: "buy" },
+        targetUserId: "spammer",
+        createdAt: expect.any(Date),
+      }),
+    });
+  });
+
+  it("answers identically whether it reopened a closed report, found an open one, or made a new one", async () => {
+    const fresh = await post(valid);
+    mocks.updateMany.mockResolvedValue({ count: 1 });
+    const reopened = await post(valid);
+
+    expect(reopened.status).toBe(fresh.status);
+    expect(await reopened.json()).toEqual(await fresh.json());
+  });
 });
+
