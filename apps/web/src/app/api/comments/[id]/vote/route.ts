@@ -7,6 +7,7 @@ import { applyVote, shouldNotifyUpvote, type VoteValue } from "@/lib/comments";
 import { prisma } from "@/lib/prisma";
 import { getCommentContext } from "@/server/queries/comments";
 import { enqueueJob } from "@/server/jobs/queue";
+import { isBlockedEitherWay } from "@/server/queries/safety";
 
 export const runtime = "nodejs";
 
@@ -28,6 +29,10 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   const { id } = await context.params;
   const comment = await getCommentContext(id);
   if (!comment || comment.deletedAt || !canViewReview(comment.review, user.id)) {
+    return NextResponse.json({ error: "Comment not found." }, { status: 404 });
+  }
+
+  if (comment.userId !== user.id && (await isBlockedEitherWay(user.id, comment.userId))) {
     return NextResponse.json({ error: "Comment not found." }, { status: 404 });
   }
 

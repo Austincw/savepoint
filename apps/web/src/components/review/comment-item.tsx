@@ -6,6 +6,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { commentsApi } from "@/lib/comments-client";
 import type { ApiComment } from "@/lib/comments";
+import { UserSafetyMenu } from "@/components/safety/user-safety-menu";
 import { CommentVote } from "./comment-vote";
 
 interface CommentItemProps {
@@ -15,6 +16,8 @@ interface CommentItemProps {
   downvotesEnabled: boolean;
   onReply?: (comment: ApiComment) => void;
   onDeleted: (comment: ApiComment) => void;
+  /** The viewer blocked or muted this comment's author: hide their comments */
+  onUserHidden?: (username: string) => void;
 }
 
 export function CommentItem({
@@ -24,6 +27,7 @@ export function CommentItem({
   downvotesEnabled,
   onReply,
   onDeleted,
+  onUserHidden,
 }: CommentItemProps) {
   const [showCollapsed, setShowCollapsed] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -117,6 +121,17 @@ export function CommentItem({
               >
                 Reply
               </button>
+            )}
+
+            {isAuthenticated && !comment.isMine && author?.username && (
+              <UserSafetyMenu
+                size="sm"
+                username={author.username}
+                report={{ type: "COMMENT", id: comment.id }}
+                onChange={(state) => {
+                  if ((state.blocked || state.muted) && author.username) onUserHidden?.(author.username);
+                }}
+              />
             )}
 
             {comment.isMine &&

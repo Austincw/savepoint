@@ -1,5 +1,7 @@
 "use server";
 
+import { isBlockedEitherWay } from "@/server/queries/safety";
+import { canViewReview } from "@/lib/review-access";
 import { auth } from "@/lib/auth";
 import { saveReview } from "@/server/reviews/save-review";
 import { prisma } from "@/lib/prisma";
@@ -120,6 +122,19 @@ export async function toggleReviewLike(
         where: { userId_reviewId: { userId, reviewId } },
       });
       return { success: true, data: { liked: false } };
+    }
+
+    // New likes only on reviews the viewer can see, and never across a block
+    const target = await prisma.review.findUnique({
+      where: { id: reviewId },
+      select: { userId: true, isPrivate: true, deletedAt: true },
+    });
+    if (
+      !target ||
+      !canViewReview(target, userId) ||
+      (target.userId !== userId && (await isBlockedEitherWay(userId, target.userId)))
+    ) {
+      return { success: false, error: "Review not found." };
     }
 
     await prisma.reviewLike.create({

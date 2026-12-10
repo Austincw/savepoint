@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   userFind: vi.fn(),
   prefFind: vi.fn(),
   push: vi.fn(),
+  suppress: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
@@ -15,6 +16,7 @@ vi.mock("@/lib/prisma", () => ({
     notificationPreference: { findUnique: mocks.prefFind },
   },
 }));
+vi.mock("@/server/queries/safety", () => ({ shouldSuppressNotification: mocks.suppress }));
 vi.mock("@/lib/push-notifications", () => ({ sendPushNotification: mocks.push }));
 
 import { createNotification } from "./notifications";
@@ -34,6 +36,7 @@ describe("createNotification", () => {
     mocks.userFind.mockResolvedValue({ expoPushToken: "ExponentPushToken[abc]" });
     mocks.prefFind.mockResolvedValue(null); // no row = defaults
     mocks.create.mockResolvedValue({});
+    mocks.suppress.mockResolvedValue(false);
   });
 
   it("with no saved preferences, creates the notification and pushes (unchanged behavior)", async () => {
@@ -106,5 +109,15 @@ describe("createNotification", () => {
     await createNotification({ ...input, type: "ADMIN_ALERT" });
 
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("blocked either way, or muted by the recipient: nothing is created and nothing is pushed", async () => {
+    mocks.suppress.mockResolvedValue(true);
+
+    await createNotification(input);
+
+    expect(mocks.suppress).toHaveBeenCalledWith("r1", "a1");
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
   });
 });

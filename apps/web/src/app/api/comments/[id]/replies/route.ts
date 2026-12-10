@@ -5,6 +5,7 @@ import { commentsEnabled } from "@/lib/feature-flags";
 import { canViewReview } from "@/lib/review-access";
 import { decodeCursor, parsePageSize } from "@/lib/pagination";
 import { getCommentContext, getReplies } from "@/server/queries/comments";
+import { getHiddenUserIds } from "@/server/queries/safety";
 
 export const runtime = "nodejs";
 
@@ -38,6 +39,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
     limit: parsePageSize(searchParams.get("limit"), 20),
     cursor,
     viewerId: viewer?.id ?? null,
+    excludeUserIds: await getHiddenUserIds(viewer?.id),
   });
 
   return NextResponse.json(result);

@@ -13,6 +13,8 @@
     "db:migrate:deploy": "DATABASE_URL=$DIRECT_URL prisma migrate deploy",
     "db:studio": "prisma studio",
     "db:seed": "tsx --env-file=.env.local prisma/seed.ts",
+    "reports:list": "tsx --env-file=.env.local scripts/reports.ts list",
+    "reports:handle": "tsx --env-file=.env.local scripts/reports.ts handle",
     "test": "vitest run"
   },
   "dependencies": {

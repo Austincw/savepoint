@@ -1,5 +1,6 @@
 "use server";
 
+import { isBlockedEitherWay } from "@/server/queries/safety";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { enqueueJob } from "@/server/jobs/queue";
@@ -41,6 +42,11 @@ export async function toggleFollow(
 
       return { success: true, data: { following: false } };
     } else {
+      // No new follow while either person has blocked the other
+      if (await isBlockedEitherWay(followerId, targetUserId)) {
+        return { success: false, error: "User not found." };
+      }
+
       // Follow — fetch both users in parallel for activity metadata + notifications
       const [follower, targetUser] = await Promise.all([
         prisma.user.findUnique({

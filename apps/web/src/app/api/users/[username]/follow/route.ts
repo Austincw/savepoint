@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
 import { prisma } from "@/lib/prisma";
 import { enqueueJob } from "@/server/jobs/queue";
+import { isBlockedEitherWay } from "@/server/queries/safety";
 import { invalidateUser, invalidateFollowerFeeds } from "@/lib/cache";
 
 export const runtime = "nodejs";
@@ -41,6 +42,11 @@ export async function POST(req: NextRequest, context: RouteContext) {
     if (viewer.username) invalidateUser(viewer.username);
     if (target.username) invalidateUser(target.username);
     return NextResponse.json({ following: false });
+  }
+
+  // No new follow while either person has blocked the other (same answer as a missing user)
+  if (await isBlockedEitherWay(followerId, followingId)) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
   await prisma.follow.create({ data: { followerId, followingId } });

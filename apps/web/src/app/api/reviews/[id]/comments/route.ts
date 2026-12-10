@@ -9,6 +9,7 @@ import { getCommentContext, getTopLevelComments } from "@/server/queries/comment
 import { prisma } from "@/lib/prisma";
 import { parseCommentBody, resolveParent, toApiComment } from "@/lib/comments";
 import { enqueueJob } from "@/server/jobs/queue";
+import { getHiddenUserIds, isBlockedEitherWay } from "@/server/queries/safety";
 
 export const runtime = "nodejs";
 
@@ -42,6 +43,8 @@ export async function GET(req: NextRequest, context: RouteContext) {
     limit: parsePageSize(searchParams.get("limit"), 20),
     cursor,
     viewerId: viewer?.id ?? null,
+    // Blocked (either way) and muted people's comments are left out
+    excludeUserIds: await getHiddenUserIds(viewer?.id),
   });
 
   return NextResponse.json(result);
@@ -63,6 +66,11 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const { id: reviewId } = await context.params;
   const review = await getReviewById(reviewId);
   if (!review || !canViewReview(review, user.id)) {
+    return NextResponse.json({ error: "Review not found." }, { status: 404 });
+  }
+
+  // Blocked either way with the review's author: same answer as a review that is not there
+  if (review.userId !== user.id && (await isBlockedEitherWay(user.id, review.userId))) {
     return NextResponse.json({ error: "Review not found." }, { status: 404 });
   }
 
@@ -88,6 +96,16 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const parentRow = requestedParentId ? await getCommentContext(requestedParentId) : null;
   const parent = resolveParent(requestedParentId, parentRow, reviewId);
   if (!parent.ok) return NextResponse.json({ error: parent.error }, { status: 404 });
+  if (parentRow && parentRow.userId !== user.id && (await isBlockedEitherWay(user.id, parentRow.userId))) {
+    return NextResponse.json({ error: "Comment not found." }, { status: 404 });
+  }
+  // A reply to a reply lands in the top-level comment's thread, so that author counts too
+  if (parentRow?.parentId) {
+    const top = await getCommentContext(parentRow.parentId);
+    if (top && top.userId !== user.id && (await isBlockedEitherWay(user.id, top.userId))) {
+      return NextResponse.json({ error: "Comment not found." }, { status: 404 });
+    }
+  }
 
   const comment = await prisma.comment.create({
     data: { userId: user.id, reviewId, body: text.body, parentId: parent.parentId },

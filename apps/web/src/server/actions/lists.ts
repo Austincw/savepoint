@@ -1,5 +1,6 @@
 "use server";
 
+import { isBlockedEitherWay } from "@/server/queries/safety";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
@@ -238,6 +239,10 @@ export async function toggleListLike(
     });
 
     if (!list || !list.isPublic) {
+      return { success: false, error: "List not found." };
+    }
+
+    if (list.userId !== userId && (await isBlockedEitherWay(userId, list.userId))) {
       return { success: false, error: "List not found." };
     }
 

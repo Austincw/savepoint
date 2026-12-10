@@ -2,12 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
+  getHiddenUserIds: vi.fn(),
+  isBlockedEitherWay: vi.fn(),
   getSessionUser: vi.fn(),
   commentsEnabled: vi.fn(),
   getCommentContext: vi.fn(),
   getReplies: vi.fn(),
 }));
 
+vi.mock("@/server/queries/safety", () => ({
+  getHiddenUserIds: mocks.getHiddenUserIds,
+  isBlockedEitherWay: mocks.isBlockedEitherWay,
+}));
 vi.mock("@/lib/session", () => ({ getSessionUser: mocks.getSessionUser }));
 vi.mock("@/lib/ratelimit", () => ({ withRateLimit: async () => null }));
 vi.mock("@/lib/feature-flags", () => ({ commentsEnabled: mocks.commentsEnabled }));
@@ -35,6 +41,8 @@ const context = (over: Record<string, unknown> = {}) => ({
 describe("GET /api/comments/[id]/replies", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.getHiddenUserIds.mockResolvedValue([]);
+    mocks.isBlockedEitherWay.mockResolvedValue(false);
     mocks.commentsEnabled.mockReturnValue(true);
     mocks.getSessionUser.mockResolvedValue(null);
     mocks.getCommentContext.mockResolvedValue(context());
@@ -56,7 +64,7 @@ describe("GET /api/comments/[id]/replies", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ data: [{ id: "c2" }], nextCursor: null });
-    expect(mocks.getReplies).toHaveBeenCalledWith("c1", { limit: 20, cursor: null, viewerId: null });
+    expect(mocks.getReplies).toHaveBeenCalledWith("c1", { limit: 20, cursor: null, viewerId: null, excludeUserIds: [] });
   });
 
   it.each([
@@ -86,4 +94,14 @@ describe("GET /api/comments/[id]/replies", () => {
   it("rejects a malformed cursor with 400", async () => {
     expect((await call("?cursor=%%%")).status).toBe(400);
   });
+
+  it("hides replies from blocked and muted people", async () => {
+    mocks.getSessionUser.mockResolvedValue({ id: "viewer" });
+    mocks.getHiddenUserIds.mockResolvedValue(["blocked-1"]);
+
+    await call();
+
+    expect(mocks.getReplies.mock.calls[0][1].excludeUserIds).toEqual(["blocked-1"]);
+  });
 });
+

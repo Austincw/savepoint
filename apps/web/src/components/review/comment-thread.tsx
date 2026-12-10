@@ -13,6 +13,8 @@ interface CommentThreadProps {
   isAuthenticated: boolean;
   downvotesEnabled: boolean;
   onRemoved: (commentId: string) => void;
+  hiddenUsernames: ReadonlySet<string>;
+  onUserHidden: (username: string) => void;
 }
 
 const byOldest = (a: ApiComment, b: ApiComment) => a.createdAt.localeCompare(b.createdAt);
@@ -28,6 +30,8 @@ export function CommentThread({
   isAuthenticated,
   downvotesEnabled,
   onRemoved,
+  hiddenUsernames,
+  onUserHidden,
 }: CommentThreadProps) {
   const [comment, setComment] = useState(initial);
   const [replies, setReplies] = useState<ApiComment[]>(initial.replies ?? []);
@@ -90,11 +94,14 @@ export function CommentThread({
         downvotesEnabled={downvotesEnabled}
         onReply={openReply}
         onDeleted={topLevelDeleted}
+        onUserHidden={onUserHidden}
       />
 
       {(replies.length > 0 || hasMore || composer) && (
         <div className="ml-4 flex flex-col gap-3 border-l border-border pl-3 sm:ml-5">
-          {replies.map((reply) => (
+          {replies
+            .filter((reply) => !reply.author?.username || !hiddenUsernames.has(reply.author.username))
+            .map((reply) => (
             <CommentItem
               key={reply.id}
               comment={reply}
@@ -103,6 +110,7 @@ export function CommentThread({
               downvotesEnabled={downvotesEnabled}
               onReply={openReply}
               onDeleted={replyDeleted}
+              onUserHidden={onUserHidden}
             />
           ))}
 
