@@ -54,6 +54,7 @@ model User {
   following           Follow[]         @relation("Follower")
   activities          Activity[]
   notifications       Notification[]
+  notificationPreferences NotificationPreference[]
   platformAccounts    PlatformAccount[]
   userAchievements    UserAchievement[]
 
@@ -630,6 +631,20 @@ model Notification {
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isRead, createdAt(sort: Desc)])
+}
+
+// Per-user choice of which notifications to receive. A row exists only where the user
+// changed something; no row means the default (everything on).
+model NotificationPreference {
+  userId    String
+  type      NotificationType
+  inApp     Boolean          @default(true)
+  push      Boolean          @default(true)
+  updatedAt DateTime         @updatedAt
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, type])
 }
 
 // ============================================================
