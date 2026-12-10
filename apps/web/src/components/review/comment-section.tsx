@@ -30,6 +30,9 @@ export function CommentSection({
   const [comments, setComments] = useState(initial.data);
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
   const [loadingMore, setLoadingMore] = useState(false);
+  // People the viewer just blocked or muted: their comments vanish without a reload
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const visible = comments.filter((c) => !c.author?.username || !hidden.has(c.author.username));
 
   async function loadMore() {
     setLoadingMore(true);
@@ -66,11 +69,11 @@ export function CommentSection({
         </div>
       )}
 
-      {comments.length === 0 ? (
+      {visible.length === 0 ? (
         <p className="text-sm text-muted-foreground">No comments yet. Be the first to say something.</p>
       ) : (
         <div className="flex flex-col gap-5">
-          {comments.map((comment) => (
+          {visible.map((comment) => (
             <CommentThread
               key={comment.id}
               comment={comment}
@@ -78,6 +81,8 @@ export function CommentSection({
               isAuthenticated={isAuthenticated}
               downvotesEnabled={downvotesEnabled}
               onRemoved={(id) => setComments((prev) => prev.filter((c) => c.id !== id))}
+              hiddenUsernames={hidden}
+              onUserHidden={(username) => setHidden((prev) => new Set(prev).add(username))}
             />
           ))}
         </div>

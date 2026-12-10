@@ -17,6 +17,7 @@ vi.mock("@/lib/prisma", () => ({
 import {
   getBlockedAndMuted,
   getHiddenUserIds,
+  getRelationshipState,
   isBlockedEitherWay,
   shouldSuppressNotification,
 } from "./safety";
@@ -116,4 +117,24 @@ describe("safety queries", () => {
       expect(mocks.muteMany.mock.calls[0][0].where).toEqual({ muterId: "me" });
     });
   });
+
+  describe("getRelationshipState", () => {
+    it("says whether the viewer blocked or muted this person, and nothing about the reverse", async () => {
+      mocks.blockFirst.mockResolvedValue({ blockerId: "me" });
+      mocks.muteFirst.mockResolvedValue(null);
+
+      const state = await getRelationshipState("me", "you");
+
+      expect(state).toEqual({ blocked: true, muted: false });
+      expect(mocks.blockFirst).toHaveBeenCalledWith({
+        where: { blockerId: "me", blockedId: "you" },
+        select: { blockerId: true },
+      });
+      expect(mocks.muteFirst).toHaveBeenCalledWith({
+        where: { muterId: "me", mutedId: "you" },
+        select: { muterId: true },
+      });
+    });
+  });
 });
+

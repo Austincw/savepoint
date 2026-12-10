@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { UserIcon, BellIcon, ShieldIcon, GamepadIcon } from "lucide-react";
+import { UserIcon, BellIcon, ShieldIcon, GamepadIcon, BanIcon } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/settings/profile", label: "Profile", icon: UserIcon },
   { href: "/settings/notifications", label: "Notifications", icon: BellIcon },
   { href: "/settings/accounts", label: "Linked accounts", icon: GamepadIcon },
   { href: "/settings/privacy", label: "Privacy & security", icon: ShieldIcon },
+  { href: "/settings/blocked", label: "Blocked & muted", icon: BanIcon },
 ] as const;
 
 export default async function SettingsLayout({

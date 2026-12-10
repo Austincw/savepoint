@@ -78,3 +78,18 @@ export async function getBlockedAndMuted(userId: string) {
     muted: mutes.map((m) => ({ ...m.muted, since: m.createdAt })),
   };
 }
+
+// What the viewer themselves did to this person (never whether the person blocked the viewer)
+export async function getRelationshipState(viewerId: string, targetId: string) {
+  const [block, mute] = await Promise.all([
+    prisma.userBlock.findFirst({
+      where: { blockerId: viewerId, blockedId: targetId },
+      select: { blockerId: true },
+    }),
+    prisma.userMute.findFirst({
+      where: { muterId: viewerId, mutedId: targetId },
+      select: { muterId: true },
+    }),
+  ]);
+  return { blocked: !!block, muted: !!mute };
+}

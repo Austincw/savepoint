@@ -12,8 +12,8 @@
 - [ ] **Checkpoint B**: full API tested incl. real-database flow; review with owner
 
 ## Phase 3: UI
-- [ ] **S7 (M)** Comment menu (report/block/mute), profile menu, review report, report dialog
-- [ ] **S8 (S)** Settings "Blocked and muted" list with undo
+- [x] **S7 (M)** Comment menu (report/block/mute), profile menu, review report, report dialog
+- [x] **S8 (S)** Settings "Blocked and muted" list with undo
 - [ ] **Checkpoint C**: dev click-through
 
 ## Phase 4: Gate

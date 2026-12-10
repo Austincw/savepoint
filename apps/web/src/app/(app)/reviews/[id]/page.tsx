@@ -10,6 +10,7 @@ import { getTopLevelComments } from "@/server/queries/comments";
 import { getHiddenUserIds } from "@/server/queries/safety";
 import { ReviewCard } from "@/components/review/review-card";
 import { CommentSection } from "@/components/review/comment-section";
+import { ReportButton } from "@/components/safety/report-button";
 import { ArrowLeftIcon, PenLineIcon } from "lucide-react";
 
 interface ReviewPageProps {
@@ -75,6 +76,12 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
         isAuthenticated={!!viewerId}
         hideCommentsLink
       />
+
+      {viewerId && viewerId !== review.userId && (
+        <div className="-mt-3 flex justify-end">
+          <ReportButton targetType="REVIEW" targetId={review.id} label="Report review" />
+        </div>
+      )}
 
       {initialComments && (
         <CommentSection

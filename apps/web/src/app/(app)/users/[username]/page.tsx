@@ -14,7 +14,8 @@ import {
 } from "@/server/queries/users";
 import { ProfileLogGrid } from "@/components/profile/profile-log-grid";
 import { buildPaginatedResult } from "@/lib/pagination";
-import { FollowButton } from "@/components/profile/follow-button";
+import { ProfileActions } from "@/components/profile/profile-actions";
+import { getRelationshipState } from "@/server/queries/safety";
 import { ReviewCard } from "@/components/review/review-card";
 import { ListCard } from "@/components/list/list-card";
 import { ListEditor } from "@/components/list/list-editor";
@@ -120,9 +121,12 @@ export default async function ProfilePage({ params, searchParams }: ProfilePageP
   const isOwnProfile = viewerId === user.id;
 
   // Parallel: stats + follow status + tab content
-  const [stats, viewerFollows] = await Promise.all([
+  const [stats, viewerFollows, relationship] = await Promise.all([
     getUserStats(user.id),
     !isOwnProfile && viewerId ? isFollowing(viewerId, user.id) : Promise.resolve(false),
+    !isOwnProfile && viewerId
+      ? getRelationshipState(viewerId, user.id)
+      : Promise.resolve({ blocked: false, muted: false }),
   ]);
 
   // Tab-specific data fetching
@@ -199,10 +203,12 @@ export default async function ProfilePage({ params, searchParams }: ProfilePageP
                     Edit profile
                   </Link>
                 ) : viewerId ? (
-                  <FollowButton
-                    targetUserId={user.id}
+                  <ProfileActions
+                    userId={user.id}
+                    username={user.username ?? ""}
                     initialFollowing={viewerFollows}
-                    targetUsername={user.username ?? ""}
+                    initialBlocked={relationship.blocked}
+                    initialMuted={relationship.muted}
                   />
                 ) : (
                   <Link
@@ -304,12 +310,12 @@ export default async function ProfilePage({ params, searchParams }: ProfilePageP
           </div>
 
           {/* Tab nav */}
-          <nav className="flex items-center gap-1 -mb-px">
+          <nav className="flex items-center gap-1 -mb-px overflow-x-auto thin-scrollbar">
             {VALID_TABS.map((tab) => (
               <Link
                 key={tab}
                 href={`/users/${username}?tab=${tab}`}
-                className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors capitalize ${
+                className={`shrink-0 whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 transition-colors capitalize ${
                   activeTab === tab
                     ? "border-primary text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
@@ -320,7 +326,7 @@ export default async function ProfilePage({ params, searchParams }: ProfilePageP
             ))}
             <Link
               href={`/users/${username}/achievements`}
-              className="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-muted-foreground hover:text-foreground hover:border-border transition-colors"
+              className="shrink-0 whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 border-transparent text-muted-foreground hover:text-foreground hover:border-border transition-colors"
             >
               Achievements
             </Link>
