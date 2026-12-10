@@ -44,7 +44,7 @@ so the comment feature (and later mentions and friends activity) can safely go l
 | `createNotification` | skipped if blocked either way, or muted by the recipient |
 | Follow | refused if blocked either way; blocking removes existing follows |
 | Review like / list like | refused if blocked either way |
-| Feed | other people's activity hidden if blocked either way |
+| Feed | covered by the follow rule: blocking removes follows and new ones are refused, so a blocked person's activity can no longer reach the feed |
 | Later modules | `mentions` and `friends-activity` must call the same helpers |
 
 ## UI

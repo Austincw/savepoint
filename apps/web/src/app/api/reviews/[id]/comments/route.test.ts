@@ -3,6 +3,8 @@ import type { NextRequest } from "next/server";
 import { encodeCursor } from "@/lib/pagination";
 
 const mocks = vi.hoisted(() => ({
+  getHiddenUserIds: vi.fn(),
+  isBlockedEitherWay: vi.fn(),
   getSessionUser: vi.fn(),
   commentsEnabled: vi.fn(),
   getReviewById: vi.fn(),
@@ -13,6 +15,10 @@ const mocks = vi.hoisted(() => ({
   enqueueJob: vi.fn(),
 }));
 
+vi.mock("@/server/queries/safety", () => ({
+  getHiddenUserIds: mocks.getHiddenUserIds,
+  isBlockedEitherWay: mocks.isBlockedEitherWay,
+}));
 vi.mock("@/lib/session", () => ({ getSessionUser: mocks.getSessionUser }));
 vi.mock("@/lib/ratelimit", () => ({ withRateLimit: mocks.withRateLimit }));
 vi.mock("@/lib/prisma", () => ({ prisma: { comment: { create: mocks.commentCreate } } }));
@@ -42,6 +48,8 @@ const review = (over: Record<string, unknown> = {}) => ({
 describe("GET /api/reviews/[id]/comments", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.getHiddenUserIds.mockResolvedValue([]);
+    mocks.isBlockedEitherWay.mockResolvedValue(false);
     mocks.commentsEnabled.mockReturnValue(true);
     mocks.withRateLimit.mockResolvedValue(null);
     mocks.getSessionUser.mockResolvedValue(null);
@@ -69,7 +77,18 @@ describe("GET /api/reviews/[id]/comments", () => {
       limit: 20,
       cursor: null,
       viewerId: null,
+      excludeUserIds: [],
     });
+  });
+
+  it("hides comments from blocked and muted people", async () => {
+    mocks.getSessionUser.mockResolvedValue({ id: "viewer" });
+    mocks.getHiddenUserIds.mockResolvedValue(["blocked-1", "muted-1"]);
+
+    await call();
+
+    expect(mocks.getHiddenUserIds).toHaveBeenCalledWith("viewer");
+    expect(mocks.getTopLevelComments.mock.calls[0][1].excludeUserIds).toEqual(["blocked-1", "muted-1"]);
   });
 
   it("passes the signed-in viewer and a clamped limit through", async () => {
@@ -81,6 +100,7 @@ describe("GET /api/reviews/[id]/comments", () => {
       limit: 50,
       cursor: null,
       viewerId: "viewer",
+      excludeUserIds: [],
     });
   });
 
@@ -154,6 +174,8 @@ const created = (over: Record<string, unknown> = {}) => ({
 describe("POST /api/reviews/[id]/comments", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.getHiddenUserIds.mockResolvedValue([]);
+    mocks.isBlockedEitherWay.mockResolvedValue(false);
     mocks.commentsEnabled.mockReturnValue(true);
     mocks.withRateLimit.mockResolvedValue(null);
     mocks.getSessionUser.mockResolvedValue({ id: "viewer" });
@@ -328,4 +350,41 @@ describe("POST /api/reviews/[id]/comments", () => {
       expect(mocks.commentCreate).not.toHaveBeenCalled();
     });
   });
+
+  it("is a 404 (same as a missing review) when blocked either way with the review's author", async () => {
+    mocks.isBlockedEitherWay.mockResolvedValue(true);
+
+    const res = await post({ body: "hi" });
+
+    expect(res.status).toBe(404);
+    expect(mocks.isBlockedEitherWay).toHaveBeenCalledWith("viewer", "author");
+    expect(mocks.commentCreate).not.toHaveBeenCalled();
+    expect(mocks.enqueueJob).not.toHaveBeenCalled();
+  });
+
+  it("is a 404 when replying to a comment whose author is blocked either way", async () => {
+    mocks.getCommentContext.mockResolvedValue({
+      id: "p1",
+      userId: "comment-author",
+      reviewId: "review-1",
+      parentId: null,
+      deletedAt: null,
+      review: { userId: "author", isPrivate: false, deletedAt: null },
+    });
+    mocks.isBlockedEitherWay.mockImplementation(async (_a: string, b: string) => b === "comment-author");
+
+    const res = await post({ body: "hi", parentId: "p1" });
+
+    expect(res.status).toBe(404);
+    expect(mocks.commentCreate).not.toHaveBeenCalled();
+  });
+
+  it("does not check blocks against yourself when you comment on your own review", async () => {
+    mocks.getReviewById.mockResolvedValue({ ...review({ userId: "viewer" }), game: { title: "Hades" } });
+
+    await post({ body: "hi" });
+
+    expect(mocks.isBlockedEitherWay).not.toHaveBeenCalled();
+  });
 });
+

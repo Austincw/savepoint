@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { isBlockedEitherWay } from "@/server/queries/safety";
 import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
 import { prisma } from "@/lib/prisma";
@@ -38,6 +39,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
   // New likes are only allowed on reviews the viewer can actually see. Removing an
   // existing like (above) stays allowed even if the review has since gone private.
   if (review.deletedAt || (review.isPrivate && review.userId !== user.id)) {
+    return NextResponse.json({ error: "Review not found." }, { status: 404 });
+  }
+
+  if (review.userId !== user.id && (await isBlockedEitherWay(user.id, review.userId))) {
     return NextResponse.json({ error: "Review not found." }, { status: 404 });
   }
 

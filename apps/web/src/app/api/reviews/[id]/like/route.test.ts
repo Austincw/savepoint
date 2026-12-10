@@ -9,8 +9,10 @@ const mocks = vi.hoisted(() => ({
   likeDelete: vi.fn(),
   userFindUnique: vi.fn(),
   enqueueJob: vi.fn(),
+  isBlockedEitherWay: vi.fn(),
 }));
 
+vi.mock("@/server/queries/safety", () => ({ isBlockedEitherWay: mocks.isBlockedEitherWay }));
 vi.mock("@/lib/session", () => ({ getSessionUser: mocks.getSessionUser }));
 vi.mock("@/lib/ratelimit", () => ({ withRateLimit: async () => null }));
 vi.mock("@/server/jobs/queue", () => ({ enqueueJob: mocks.enqueueJob }));
@@ -43,6 +45,7 @@ const review = (over: Record<string, unknown> = {}) => ({
 describe("POST /api/reviews/[id]/like", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.isBlockedEitherWay.mockResolvedValue(false);
     mocks.getSessionUser.mockResolvedValue({ id: "viewer" });
     mocks.likeFindUnique.mockResolvedValue(null);
     mocks.userFindUnique.mockResolvedValue({ username: "viewer" });
@@ -97,4 +100,27 @@ describe("POST /api/reviews/[id]/like", () => {
     expect(res.status).toBe(200);
     expect(mocks.likeDelete).toHaveBeenCalled();
   });
+
+  it("is a 404 and creates nothing when blocked either way with the author", async () => {
+    mocks.reviewFindUnique.mockResolvedValue(review());
+    mocks.isBlockedEitherWay.mockResolvedValue(true);
+
+    const res = await call();
+
+    expect(res.status).toBe(404);
+    expect(mocks.likeCreate).not.toHaveBeenCalled();
+    expect(mocks.enqueueJob).not.toHaveBeenCalled();
+  });
+
+  it("still lets you remove an existing like after a block", async () => {
+    mocks.reviewFindUnique.mockResolvedValue(review());
+    mocks.likeFindUnique.mockResolvedValue({ userId: "viewer" });
+    mocks.isBlockedEitherWay.mockResolvedValue(true);
+
+    const res = await call();
+
+    expect(await res.json()).toEqual({ liked: false });
+    expect(mocks.likeDelete).toHaveBeenCalled();
+  });
 });
+

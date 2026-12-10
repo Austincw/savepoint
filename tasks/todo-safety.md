@@ -6,8 +6,8 @@
 - [x] **S3 (M)** Queries `server/queries/safety.ts`: hidden user ids, blocked-either-way, lists, with tests
 
 ## Phase 2: APIs and enforcement
-- [ ] **S4 (M)** Block/mute endpoints (idempotent; block removes follows both ways) + `GET /api/users/me/blocks`
-- [ ] **S5 (L)** Enforce: comment reads, create/reply/vote, notifications, follow, likes, feed (a test per rule)
+- [x] **S4 (M)** Block/mute endpoints (idempotent; block removes follows both ways) + `GET /api/users/me/blocks`
+- [x] **S5 (L)** Enforce: comment reads, create/reply/vote, notifications, follow, likes, feed (a test per rule)
 - [ ] **S6 (M)** `POST /api/reports` (snapshot of the content, one per reporter+item) + list/handle scripts
 - [ ] **Checkpoint B**: full API tested incl. real-database flow; review with owner
 

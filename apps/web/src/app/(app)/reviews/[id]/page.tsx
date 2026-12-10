@@ -7,6 +7,7 @@ import { canViewReview } from "@/lib/review-access";
 import { getReviewById } from "@/server/queries/reviews";
 import { commentDownvotesEnabled, commentsEnabled } from "@/lib/feature-flags";
 import { getTopLevelComments } from "@/server/queries/comments";
+import { getHiddenUserIds } from "@/server/queries/safety";
 import { ReviewCard } from "@/components/review/review-card";
 import { CommentSection } from "@/components/review/comment-section";
 import { ArrowLeftIcon, PenLineIcon } from "lucide-react";
@@ -41,7 +42,11 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
 
   // Comments are hidden entirely (no section, no requests) while the flag is off
   const initialComments = commentsEnabled()
-    ? await getTopLevelComments(review.id, { limit: 20, viewerId })
+    ? await getTopLevelComments(review.id, {
+        limit: 20,
+        viewerId,
+        excludeUserIds: await getHiddenUserIds(viewerId),
+      })
     : null;
 
   return (

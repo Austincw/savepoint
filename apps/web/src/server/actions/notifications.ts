@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NotificationType } from "@/lib/db";
 import { sendPushNotification } from "@/lib/push-notifications";
+import { shouldSuppressNotification } from "@/server/queries/safety";
 
 // ============================================================
 // Notification Actions
@@ -30,6 +31,9 @@ export async function createNotification(
 
   // Basic field validation to limit blast radius if called with bad data
   if (!input.recipientId || !input.actorId || !input.message) return;
+
+  // Blocked either way, or muted by the recipient: nothing is created and nothing is pushed
+  if (await shouldSuppressNotification(input.recipientId, input.actorId)) return;
 
   // Only known notification types are written
   if (!Object.values(NotificationType).includes(input.type as NotificationType)) return;

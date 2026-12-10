@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
+  getHiddenUserIds: vi.fn(),
+  isBlockedEitherWay: vi.fn(),
   getSessionUser: vi.fn(),
   commentsEnabled: vi.fn(),
   downvotesEnabled: vi.fn(),
@@ -18,6 +20,10 @@ const mocks = vi.hoisted(() => ({
   userFindUnique: vi.fn(),
 }));
 
+vi.mock("@/server/queries/safety", () => ({
+  getHiddenUserIds: mocks.getHiddenUserIds,
+  isBlockedEitherWay: mocks.isBlockedEitherWay,
+}));
 vi.mock("@/lib/session", () => ({ getSessionUser: mocks.getSessionUser }));
 vi.mock("@/lib/ratelimit", () => ({ withRateLimit: mocks.withRateLimit }));
 vi.mock("@/lib/feature-flags", () => ({
@@ -67,6 +73,8 @@ const context = (over: Record<string, unknown> = {}) => ({
 describe("PUT /api/comments/[id]/vote", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.getHiddenUserIds.mockResolvedValue([]);
+    mocks.isBlockedEitherWay.mockResolvedValue(false);
     mocks.order.length = 0;
     mocks.commentsEnabled.mockReturnValue(true);
     mocks.downvotesEnabled.mockReturnValue(true);
@@ -205,4 +213,16 @@ describe("PUT /api/comments/[id]/vote", () => {
       expect(mocks.enqueueJob).not.toHaveBeenCalled();
     });
   });
+
+  it("is a 404 and changes nothing when blocked either way with the comment's author", async () => {
+    mocks.isBlockedEitherWay.mockResolvedValue(true);
+
+    const res = await put({ value: 1 });
+
+    expect(res.status).toBe(404);
+    expect(mocks.isBlockedEitherWay).toHaveBeenCalledWith("voter", "comment-author");
+    expect(mocks.voteUpsert).not.toHaveBeenCalled();
+    expect(mocks.enqueueJob).not.toHaveBeenCalled();
+  });
 });
+
