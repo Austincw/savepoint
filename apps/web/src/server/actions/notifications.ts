@@ -2,7 +2,7 @@
 
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import type { NotificationType } from "@/lib/db";
+import { NotificationType } from "@/lib/db";
 import { sendPushNotification } from "@/lib/push-notifications";
 
 // ============================================================
@@ -31,27 +31,41 @@ export async function createNotification(
   // Basic field validation to limit blast radius if called with bad data
   if (!input.recipientId || !input.actorId || !input.message) return;
 
-  // Look up recipient's push token alongside the DB write
-  const [, recipient] = await Promise.all([
-    prisma.notification.create({
-      data: {
-        userId: input.recipientId,
-        type: input.type as NotificationType,
-        actorId: input.actorId,
-        actorName: input.actorName.slice(0, 100),
-        actorAvatar: input.actorAvatar ?? null,
-        message: input.message.slice(0, 500),
-        linkUrl: input.linkUrl ?? null,
-      },
+  // Only known notification types are written
+  if (!Object.values(NotificationType).includes(input.type as NotificationType)) return;
+  const type = input.type as NotificationType;
+
+  // The recipient's choices for this type (no row = everything on) and push token
+  const [preference, recipient] = await Promise.all([
+    prisma.notificationPreference.findUnique({
+      where: { userId_type: { userId: input.recipientId, type } },
+      select: { inApp: true, push: true },
     }),
     prisma.user.findUnique({
       where: { id: input.recipientId },
       select: { expoPushToken: true },
     }),
   ]);
+  const wantsInApp = preference?.inApp ?? true;
+  const wantsPush = preference?.push ?? true;
+
+  // In-app off means no row at all, so it never counts toward the bell
+  if (wantsInApp) {
+    await prisma.notification.create({
+      data: {
+        userId: input.recipientId,
+        type,
+        actorId: input.actorId,
+        actorName: input.actorName.slice(0, 100),
+        actorAvatar: input.actorAvatar ?? null,
+        message: input.message.slice(0, 500),
+        linkUrl: input.linkUrl ?? null,
+      },
+    });
+  }
 
   // Fire-and-forget push notification — never blocks the DB write
-  if (recipient?.expoPushToken) {
+  if (wantsPush && recipient?.expoPushToken) {
     void sendPushNotification(recipient.expoPushToken, {
       title: input.actorName,
       body: input.message,

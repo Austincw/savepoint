@@ -1,6 +1,6 @@
 # Spec: notification-settings — V1
 
-Status: DRAFT (to be reviewed before this module is planned; build after review-comments).
+Status: APPROVED 2026-12-09 (owner). Likes are ONE switch in the UI, stored per type so it can be split later.
 Module of `spec/capability-map.md`. Depends on: review-comments (adds the new notification types).
 
 ## Objective
@@ -50,4 +50,4 @@ route tests (401, validation, own data only). No global coverage target.
 Email channel and digests (no domain yet); muting a single review/thread; bundling "5 people liked this"; per-person muting (belongs to `safety`); quiet hours.
 
 ## Open Questions
-1. Should "Likes" be one switch or separate switches for review/list/comment likes? (Recommended: one group switch in the UI, stored per type so it can be split later.)
+None. (Resolved: Likes = one switch now, stored per type.)
