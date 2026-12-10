@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   NOTIFICATION_GROUPS,
+  NOTIFICATION_TYPES,
   groupDelivery,
   parsePreferenceUpdate,
   resolvePreferences,
 } from "./notification-preferences";
 import { NotificationType } from "./db";
+
+describe("NOTIFICATION_TYPES", () => {
+  it("matches the database enum exactly", () => {
+    expect([...NOTIFICATION_TYPES].sort()).toEqual(Object.values(NotificationType).sort());
+  });
+});
 
 describe("NOTIFICATION_GROUPS", () => {
   it("covers every notification type exactly once (a new type must be placed in a group)", () => {

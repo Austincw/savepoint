@@ -1,10 +1,22 @@
 import { z } from "zod";
-import { NotificationType } from "./db";
+import type { NotificationType } from "./db";
 
 // What a user can switch on or off. Likes are one switch in the UI but stored per
 // type, so the group can be split into separate switches later without a migration.
 
 export type NotificationTypeName = `${NotificationType}`;
+
+// Plain list (not the Prisma enum object) so this file is safe to import in the browser.
+// A test checks it matches the database enum, so a new type cannot be forgotten.
+export const NOTIFICATION_TYPES = [
+  "NEW_FOLLOWER",
+  "REVIEW_LIKED",
+  "REVIEW_COMMENTED",
+  "LIST_LIKED",
+  "COMMENT_LIKED",
+  "COMMENT_REPLIED",
+  "MENTIONED",
+] as const satisfies readonly NotificationTypeName[];
 
 export interface Delivery {
   inApp: boolean;
@@ -58,7 +70,7 @@ const ALL_ON: Delivery = { inApp: true, push: true };
 // Rows exist only where the user changed something; everything else is on
 export function resolvePreferences(rows: readonly PreferenceRow[]): ResolvedPreferences {
   const prefs = Object.fromEntries(
-    Object.values(NotificationType).map((type) => [type, { ...ALL_ON }])
+    NOTIFICATION_TYPES.map((type) => [type, { ...ALL_ON }])
   ) as ResolvedPreferences;
 
   for (const row of rows) {
@@ -78,7 +90,7 @@ export function groupDelivery(prefs: ResolvedPreferences, groupId: NotificationG
 
 const updateSchema = z
   .object({
-    type: z.nativeEnum(NotificationType).optional(),
+    type: z.enum(NOTIFICATION_TYPES).optional(),
     group: z.enum(NOTIFICATION_GROUPS.map((g) => g.id) as [NotificationGroupId, ...NotificationGroupId[]]).optional(),
     inApp: z.boolean().optional(),
     push: z.boolean().optional(),

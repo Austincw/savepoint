@@ -2,17 +2,10 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { withRateLimit } from "@/lib/ratelimit";
 import { prisma } from "@/lib/prisma";
-import { parsePreferenceUpdate, resolvePreferences } from "@/lib/notification-preferences";
+import { parsePreferenceUpdate } from "@/lib/notification-preferences";
+import { getNotificationPreferences } from "@/server/queries/notification-preferences";
 
 export const runtime = "nodejs";
-
-async function loadPreferences(userId: string) {
-  const rows = await prisma.notificationPreference.findMany({
-    where: { userId },
-    select: { type: true, inApp: true, push: true },
-  });
-  return resolvePreferences(rows);
-}
 
 // GET /api/users/me/notification-preferences
 // -> { data: { [type]: { inApp, push } } } with defaults (all on) filled in
@@ -20,7 +13,7 @@ export async function GET(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  return NextResponse.json({ data: await loadPreferences(user.id) });
+  return NextResponse.json({ data: await getNotificationPreferences(user.id) });
 }
 
 // PUT /api/users/me/notification-preferences
@@ -53,5 +46,5 @@ export async function PUT(req: NextRequest) {
     )
   );
 
-  return NextResponse.json({ data: await loadPreferences(user.id) });
+  return NextResponse.json({ data: await getNotificationPreferences(user.id) });
 }
