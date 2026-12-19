@@ -18,7 +18,7 @@ Make spam and flooding hard before more social features arrive: close the rate-l
 - Rules in V1:
   - **Links:** comments and replies allow up to 2 links, reviews up to 3. Anything starting `http://`, `https://`, `www.` or looking like `name.com/...` counts.
   - **New accounts:** accounts under 24 hours old may not post links at all.
-  - **Repeats:** the same text (ignoring case, spacing and punctuation) posted again by the same person within 24 hours is refused, in comments and reviews.
+  - **Repeats:** the same text (ignoring case, spacing and punctuation) posted again by the same person within 24 hours is refused, in comments, reviews and lists. Only text of 20 or more letters/digits counts, so short replies like "thanks" or "lol" can repeat (adjustable). Deleting a post and reposting it still counts as a repeat.
   - **Shouting and stretching:** none in V1 (too many false alarms: "GOTY!!!" is normal in game talk).
 - A refused post shows a plain reason ("Links aren't allowed in new accounts yet", "You already posted this"), is never saved, and never notifies anyone. No silent hiding or shadow-banning in V1.
 - Nothing is rewritten or censored. Reviews' existing text is not re-checked.

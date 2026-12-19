@@ -3,9 +3,9 @@
 Order: tests first for each pure piece, then wiring. Each task ends with tsc, eslint and the tests green.
 
 ## Phase 1: Settings and rules (no behaviour change yet)
-- [ ] **A1 (S)** `lib/anti-spam-config.ts`: defaults + env overrides (`SPAM_*`), safe parsing (non-numeric/out-of-range/blank falls back), master switch; tests for every fallback case
-- [ ] **A2 (M)** `lib/content-check.ts` (pure): link counting (http(s), www., name.tld/path; not emails or "GOTY!!!"), new-account link ban, normalised repeat key; tests for each rule and false alarms (game titles, "pc.gg" style names, punctuation)
-- [ ] **A3 (S)** `server/queries/content-guard.ts`: `guardContent({userId, text, kind})` loads account age and the user's recent same-kind text, runs A2, returns ok or a refusal with a rule name; logs rule names only; tests with mocked DB
+- [x] **A1 (S)** `lib/anti-spam-config.ts`: defaults + env overrides (`SPAM_*`), safe parsing (non-numeric/out-of-range/blank falls back), master switch; tests for every fallback case
+- [x] **A2 (M)** `lib/content-check.ts` (pure): link counting (http(s), www., name.tld/path; not emails or "GOTY!!!"), new-account link ban, normalised repeat key; tests for each rule and false alarms (game titles, "pc.gg" style names, punctuation)
+- [x] **A3 (S)** `server/queries/content-guard.ts`: `guardContent({userId, text, kind})` loads account age and the user's recent same-kind text, runs A2, returns ok or a refusal with a rule name; logs rule names only; tests with mocked DB
 
 ## Phase 2: Rate limits on website actions
 - [ ] **A4 (S)** Make limiter windows read from the config (writes per minute, creations per hour, comments per hour); new `creates` limiter (reviews + lists, 10/hour); config tests
