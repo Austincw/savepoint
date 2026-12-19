@@ -16,6 +16,13 @@ describe("countLinks", () => {
     ["HTTPS://EXAMPLE.COM", 1],
     ["a https://a.com b https://b.com c www.c.net", 3],
     ["twitch.tv/somebody", 1],
+    ["https://www.example.com/page", 1],
+    ["https://a.com,https://b.com,https://c.com", 3],
+    ["https://a.com;https://b.com|https://c.com", 3],
+    ["https://a.comhttps://b.com", 2],
+    ["(https://a.com) and <https://b.com>", 2],
+    ["a.com,b.com,c.com", 3],
+    ["www.a.com,www.b.com", 2],
   ])("counts links in %j", (text, expected) => {
     expect(countLinks(text)).toBe(expected);
   });
@@ -50,7 +57,7 @@ describe("repeatKey", () => {
 });
 
 describe("checkContent", () => {
-  const base = { text: "I really enjoyed this game.", kind: "comment" as const, accountAgeHours: OLD, recentTexts: [] as string[] };
+  const base = { text: "I really enjoyed this game.", kind: "comment" as const, accountAgeHours: OLD, repeatSeen: false };
 
   it("allows normal text", () => {
     expect(checkContent(base, config)).toEqual({ ok: true });
@@ -107,23 +114,17 @@ describe("checkContent", () => {
 
   describe("repeats", () => {
     const long = "This game completely changed how I think about stealth games.";
-    it("refuses the same text posted again, ignoring case and punctuation", () => {
-      expect(
-        checkContent({ ...base, text: "THIS game completely changed how I think about stealth games!!", recentTexts: [long] }, config)
-      ).toMatchObject({ ok: false, rule: "repeat" });
+    it("refuses text already posted inside the window", () => {
+      expect(checkContent({ ...base, text: long, repeatSeen: true }, config)).toMatchObject({ ok: false, rule: "repeat" });
     });
-    it("allows different text", () => {
-      expect(checkContent({ ...base, text: long, recentTexts: ["Something else entirely, written at length."] }, config)).toEqual({
-        ok: true,
-      });
+    it("allows text not seen before", () => {
+      expect(checkContent({ ...base, text: long, repeatSeen: false }, config)).toEqual({ ok: true });
     });
     it("lets short replies repeat (lol, thanks, agreed)", () => {
-      expect(checkContent({ ...base, text: "Agreed, thanks!", recentTexts: ["Agreed, thanks!"] }, config)).toEqual({ ok: true });
+      expect(checkContent({ ...base, text: "Agreed, thanks!", repeatSeen: true }, config)).toEqual({ ok: true });
     });
     it("can be switched off by setting the window to zero", () => {
-      expect(checkContent({ ...base, text: long, recentTexts: [long] }, { ...config, repeatWindowHours: 0 })).toEqual({
-        ok: true,
-      });
+      expect(checkContent({ ...base, text: long, repeatSeen: true }, { ...config, repeatWindowHours: 0 })).toEqual({ ok: true });
     });
   });
 
@@ -141,7 +142,7 @@ describe("checkContent", () => {
       const results = [
         checkContent({ ...base, text: "https://a.com https://b.com https://c.com" }, config),
         checkContent({ ...base, text: "https://a.com", accountAgeHours: NEW }, config),
-        checkContent({ ...base, text: "x".repeat(30), recentTexts: ["x".repeat(30)] }, config),
+        checkContent({ ...base, text: "x".repeat(30), repeatSeen: true }, config),
       ];
       for (const r of results) {
         expect(r.ok).toBe(false);

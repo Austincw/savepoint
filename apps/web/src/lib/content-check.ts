@@ -8,8 +8,11 @@ export type ContentKind = "comment" | "review" | "list";
 export type ContentRule = "too_many_links" | "links_new_account" | "repeat";
 export type ContentCheckResult = { ok: true } | { ok: false; rule: ContentRule; message: string };
 
-// Links with a protocol or "www." (any capitalisation).
-const URL_RE = /\b(?:https?:\/\/|www\.)\S+/gi;
+// Links with a protocol or "www." (any capitalisation). Each occurrence counts once:
+// a link ends at whitespace, a separator (, ; | < > quotes brackets) or the start of
+// the next "http(s)://", so "https://a.com,https://b.com" and glued-together links
+// are counted separately rather than as one long word.
+const URL_RE = /(?:https?:\/\/|\bwww\.)(?:(?!https?:\/\/)[^\s,;|<>"'()[\]])+/gi;
 
 // Bare domains such as "cheap-keys.store/deals". Matched case-sensitively and only
 // with an all-lowercase or all-uppercase ending, so a sentence missing its space
@@ -49,8 +52,8 @@ export interface ContentInput {
   kind: ContentKind;
   /** Hours since the account was created. */
   accountAgeHours: number;
-  /** The same person's own text of this kind from inside the repeat window. */
-  recentTexts: readonly string[];
+  /** True when this person already posted the same text (of this kind) inside the repeat window. */
+  repeatSeen: boolean;
 }
 
 const LINK_LIMIT: Record<ContentKind, keyof Pick<AntiSpamConfig, "commentMaxLinks" | "reviewMaxLinks" | "listMaxLinks">> = {
@@ -69,10 +72,7 @@ export function checkContent(input: ContentInput, config: AntiSpamConfig): Conte
   if (links > config[LINK_LIMIT[input.kind]]) return refuse("too_many_links");
 
   if (config.repeatWindowHours > 0) {
-    const key = repeatKey(input.text);
-    if (key.length >= config.repeatMinChars && input.recentTexts.some((t) => repeatKey(t) === key)) {
-      return refuse("repeat");
-    }
+    if (input.repeatSeen && repeatKey(input.text).length >= config.repeatMinChars) return refuse("repeat");
   }
   return { ok: true };
 }

@@ -1,51 +1,34 @@
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import { redis } from "@/lib/redis";
 import { type AntiSpamConfig, getAntiSpamConfig } from "@/lib/anti-spam-config";
 import { type ContentCheckResult, type ContentKind, checkContent, repeatKey } from "@/lib/content-check";
 
-// Loads what the pure check needs (account age, the person's own recent text) and
-// runs it. Call this before saving a comment, reply, review or list.
-
-const HISTORY_LIMIT = 50;
+// Loads what the pure check needs and runs it. Call `guardContent` before saving a
+// comment, reply, review or list, and `rememberContent` after it was saved (also
+// after an edit that changed the text).
+//
+// Repeat history is a short-lived record of hashed text in Redis, not a look through
+// the database: it survives deleted posts and hard-deleted lists, sees edits, has no
+// "last N posts" blind spot, and the text itself is never stored there. If Redis is
+// down the repeat rule is skipped (the other rules still apply).
 
 export interface GuardInput {
   userId: string;
   kind: ContentKind;
   /** For lists, pass the title and description joined with a newline. */
   text: string;
-  /** The item being edited, so an edit is not compared with itself. */
-  excludeId?: string;
+  /** When editing: the text before the edit. Unchanged text is not a repeat of itself. */
+  previousText?: string;
   config?: AntiSpamConfig;
   now?: Date;
 }
 
-async function recentTexts(kind: ContentKind, userId: string, since: Date, excludeId?: string): Promise<string[]> {
-  const common = { orderBy: { createdAt: "desc" as const }, take: HISTORY_LIMIT };
-  // Deleted items are included on purpose: delete-and-repost is still a repeat.
-  if (kind === "comment") {
-    const rows = await prisma.comment.findMany({
-      where: { userId, createdAt: { gte: since }, ...(excludeId ? { id: { not: excludeId } } : {}) },
-      select: { body: true },
-      ...common,
-    });
-    return rows.map((r) => r.body);
-  }
-  if (kind === "review") {
-    // Reviews record their creation time as publishedAt
-    const rows = await prisma.review.findMany({
-      where: { userId, publishedAt: { gte: since }, ...(excludeId ? { id: { not: excludeId } } : {}) },
-      select: { body: true },
-      orderBy: { publishedAt: "desc" },
-      take: HISTORY_LIMIT,
-    });
-    return rows.map((r) => r.body);
-  }
-  const rows = await prisma.gameList.findMany({
-    where: { userId, createdAt: { gte: since }, ...(excludeId ? { id: { not: excludeId } } : {}) },
-    select: { title: true, description: true },
-    ...common,
-  });
-  return rows.map((r) => (r.description ? `${r.title}\n${r.description}` : r.title));
-}
+const repeatRedisKey = (userId: string, kind: ContentKind, text: string) =>
+  `spam:repeat:${userId}:${kind}:${createHash("sha256").update(repeatKey(text)).digest("hex").slice(0, 32)}`;
+
+const countsAsRepeatCandidate = (text: string, config: AntiSpamConfig) =>
+  config.repeatWindowHours > 0 && repeatKey(text).length >= config.repeatMinChars;
 
 export async function guardContent(input: GuardInput): Promise<ContentCheckResult> {
   const config = input.config ?? getAntiSpamConfig();
@@ -56,13 +39,33 @@ export async function guardContent(input: GuardInput): Promise<ContentCheckResul
   // An unknown account counts as brand new.
   const accountAgeHours = user ? (now.getTime() - user.createdAt.getTime()) / 3_600_000 : 0;
 
-  // Only look up history when a repeat could actually be refused.
-  const mayRepeat = config.repeatWindowHours > 0 && repeatKey(input.text).length >= config.repeatMinChars;
-  const since = new Date(now.getTime() - config.repeatWindowHours * 3_600_000);
-  const history = mayRepeat ? await recentTexts(input.kind, input.userId, since, input.excludeId) : [];
+  const unchangedEdit = input.previousText !== undefined && repeatKey(input.previousText) === repeatKey(input.text);
+  let repeatSeen = false;
+  if (!unchangedEdit && countsAsRepeatCandidate(input.text, config)) {
+    try {
+      repeatSeen = (await redis.exists(repeatRedisKey(input.userId, input.kind, input.text))) > 0;
+    } catch (err) {
+      console.error("[content-check] repeat lookup failed; skipping the repeat rule:", err);
+    }
+  }
 
-  const result = checkContent({ text: input.text, kind: input.kind, accountAgeHours, recentTexts: history }, config);
+  const result = checkContent({ text: input.text, kind: input.kind, accountAgeHours, repeatSeen }, config);
   // Rule name only, never the text.
   if (!result.ok) console.info(`[content-check] refused rule=${result.rule} kind=${input.kind}`);
   return result;
+}
+
+export async function rememberContent(input: {
+  userId: string;
+  kind: ContentKind;
+  text: string;
+  config?: AntiSpamConfig;
+}): Promise<void> {
+  const config = input.config ?? getAntiSpamConfig();
+  if (!config.checksEnabled || !countsAsRepeatCandidate(input.text, config)) return;
+  try {
+    await redis.set(repeatRedisKey(input.userId, input.kind, input.text), "1", { ex: config.repeatWindowHours * 3600 });
+  } catch (err) {
+    console.error("[content-check] could not record text for repeat detection:", err);
+  }
 }
