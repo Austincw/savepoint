@@ -26,3 +26,8 @@ Order: tests first for each pure piece, then wiring. Each task ends with tsc, es
 ## Phase 5: Gate
 - [ ] **A12 (M)** Real-database run (repeat detection, new-account rule), security gate (`docs/security-gate-anti-spam.md`), docs for the settings (`docs/anti-spam-settings.md`: every variable, default, effect)
 - [ ] **A13 (S)** PR `development` to `main`; owner runs the prod migration for A9 BEFORE merging; then sync development; user patch-notes line
+
+## Follow-ups from automated review of A6-A8 (to do before the gate, A12)
+- [ ] **F1 (S)** Private to public: pass the previous text only when the earlier version was already public (lists: `existing.isPublic`; reviews: select `isPrivate`), so making a private item public is checked for repeats; tests with a repeat already recorded
+- [ ] **F2 (M)** Reserve the repeat hash atomically before saving (`SET NX EX`), treat a failed reservation as a repeat, release it if the save fails; keeps the unchanged-edit exemption; replaces check-then-remember for comments, reviews, lists
+- [ ] **F3 (S)** List edits: make the write conditional on the checked snapshot (updateMany on id, owner, title, description, isPublic; 409 when nothing matched) in both PATCH /api/lists/[id] and updateList
