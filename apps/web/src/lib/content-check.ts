@@ -24,10 +24,18 @@ const BARE_RE = new RegExp(
   "g"
 );
 
+// Every "http://" or "https://" counts, whatever follows it. This is what catches
+// tricks such as "https://,@evil.com" (browsers read the part before "@" as a username).
+const PROTOCOL_RE = /https?:\/\/(?=\S)/gi;
+
 export function countLinks(text: string): number {
-  const withProtocol = text.match(URL_RE)?.length ?? 0;
+  let count = text.match(PROTOCOL_RE)?.length ?? 0;
+  // "www." links that are not already part of a protocol link
+  for (const match of text.matchAll(URL_RE)) {
+    if (/^www\./i.test(match[0])) count++;
+  }
   const rest = text.replace(URL_RE, " ");
-  return withProtocol + (rest.match(BARE_RE)?.length ?? 0);
+  return count + (rest.match(BARE_RE)?.length ?? 0);
 }
 
 /** Text with case, spacing and punctuation removed, for spotting repeats. */

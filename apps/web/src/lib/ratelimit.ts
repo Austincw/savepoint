@@ -2,6 +2,10 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { redis } from "./redis";
 import { NextRequest, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
+import { getAntiSpamConfig } from "./anti-spam-config";
+
+// Per-user limits come from lib/anti-spam-config.ts (adjustable with SPAM_* variables)
+const spam = getAntiSpamConfig();
 
 // ============================================================
 // Rate Limiting — Upstash Ratelimit (sliding window algorithm)
@@ -42,10 +46,10 @@ const limiters = {
     analytics: true,
   }),
 
-  // Write operations (log, review, follow): 30/min per user
+  // Write operations (log, review, follow, like, list edits): per minute per user
   writes: new Ratelimit({
     redis,
-    limiter: Ratelimit.slidingWindow(30, "1 m"),
+    limiter: Ratelimit.slidingWindow(spam.writesPerMinute, "1 m"),
     prefix: "rl:writes",
     analytics: true,
   }),
@@ -58,11 +62,19 @@ const limiters = {
     analytics: true,
   }),
 
-  // New comments and replies: 20 per hour per user (starting anti-spam cap)
+  // New comments and replies: per hour per user (starting anti-spam cap)
   comments: new Ratelimit({
     redis,
-    limiter: Ratelimit.slidingWindow(20, "1 h"),
+    limiter: Ratelimit.slidingWindow(spam.commentsPerHour, "1 h"),
     prefix: "rl:comments",
+    analytics: true,
+  }),
+
+  // New reviews and lists (combined): per hour per user
+  creates: new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(spam.createsPerHour, "1 h"),
+    prefix: "rl:creates",
     analytics: true,
   }),
 

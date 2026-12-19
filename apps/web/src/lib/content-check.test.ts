@@ -23,6 +23,12 @@ describe("countLinks", () => {
     ["(https://a.com) and <https://b.com>", 2],
     ["a.com,b.com,c.com", 3],
     ["www.a.com,www.b.com", 2],
+    ["https://a.com,www.b.com", 2],
+    // Separators tucked in front of an "@": browsers read these as a username and still open the site
+    ["https://,@evil.com", 1],
+    ["https://(@evil.com", 1],
+    ["https://;@evil.com", 1],
+    ["https://,@evil.com https://;@evil.org", 2],
   ])("counts links in %j", (text, expected) => {
     expect(countLinks(text)).toBe(expected);
   });
@@ -36,6 +42,7 @@ describe("countLinks", () => {
     "Mail me at someone@example.com",
     "version 1.2.3 is out",
     "wait... what?",
+    "the url starts with https:// and then",
     "",
   ])("does not count %j", (text) => {
     expect(countLinks(text)).toBe(0);
