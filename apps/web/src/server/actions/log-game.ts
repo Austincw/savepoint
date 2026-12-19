@@ -9,6 +9,7 @@ import { z } from "zod";
 import { recordActivity, invalidateAuthorFeeds } from "@/server/queries/feed";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import type { CompletionStatus } from "@/lib/db";
+import { guardAction } from "@/lib/action-guard";
 
 // ============================================================
 // Game Log Server Actions
@@ -51,6 +52,9 @@ export async function logGame(
   if (!session?.user?.id) {
     return { success: false, error: "You must be signed in." };
   }
+
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
 
   const parsed = logGameSchema.safeParse(input);
   if (!parsed.success) {

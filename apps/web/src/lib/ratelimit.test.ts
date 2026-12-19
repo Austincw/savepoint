@@ -46,7 +46,10 @@ describe("checkRateLimit", () => {
 });
 
 describe("limits come from the anti-spam settings", () => {
-  it("builds the per-user limiters from the defaults", () => {
+  it("builds the per-user limiters from the defaults", async () => {
+    slidingWindow.mockClear();
+    vi.resetModules();
+    await import("./ratelimit"); // builds the limiters again
     const windows = slidingWindow.mock.calls.map((c) => c.join(" "));
     expect(windows).toContain("30 1 m"); // writes per minute
     expect(windows).toContain("20 1 h"); // comments per hour

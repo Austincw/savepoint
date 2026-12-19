@@ -8,8 +8,8 @@ Order: tests first for each pure piece, then wiring. Each task ends with tsc, es
 - [x] **A3 (S)** `server/queries/content-guard.ts`: `guardContent` (account age + a hashed-text record in Redis for repeats, so deleted/edited/hard-deleted posts still count) and `rememberContent` (call after saving, also after an edit); logs rule names only; tests with mocked DB and Redis
 
 ## Phase 2: Rate limits on website actions
-- [ ] **A4 (S)** Make limiter windows read from the config (writes per minute, creations per hour, comments per hour); new `creates` limiter (reviews + lists, 10/hour); config tests
-- [ ] **A5 (M)** `guardAction(userId, kind)` helper for server actions (returns the standard "too fast" ActionResult); wire into follow, review like, list like, create/update/delete list, add/remove/reorder list entries, log game, create/delete review; a test per action (limit hit means nothing saved)
+- [x] **A4 (S)** Make limiter windows read from the config (writes per minute, creations per hour, comments per hour); new `creates` limiter (reviews + lists, 10/hour); config tests
+- [x] **A5 (M)** `guardAction(userId, kind)` helper for server actions (returns the standard "too fast" ActionResult); wire into follow, review like, list like, create/update/delete list, add/remove/reorder list entries, log game, create/delete review; a test per action (limit hit means nothing saved)
 - [ ] **Checkpoint A**: all green; owner check on messages and numbers
 
 ## Phase 3: Content check wiring

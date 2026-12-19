@@ -10,6 +10,7 @@ import { invalidateUser } from "@/lib/cache";
 import { invalidateAuthorFeeds } from "@/server/queries/feed";
 import type { ActionResult } from "./log-game";
 import type { ListType } from "@/lib/db";
+import { guardAction } from "@/lib/action-guard";
 
 // ============================================================
 // Game List Server Actions
@@ -31,6 +32,9 @@ export async function createList(
 ): Promise<ActionResult<{ listId: string }>> {
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
+
+  const tooFast = await guardAction(session.user.id, "create");
+  if (tooFast) return tooFast;
 
   const parsed = listSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Invalid input." };
@@ -75,6 +79,9 @@ export async function updateList(
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
 
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
+
   const list = await prisma.gameList.findUnique({
     where: { id: listId },
     select: { userId: true },
@@ -111,6 +118,9 @@ export async function deleteList(listId: string): Promise<ActionResult> {
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
 
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
+
   const list = await prisma.gameList.findUnique({
     where: { id: listId },
     select: { userId: true },
@@ -139,6 +149,9 @@ export async function addGameToList(
 ): Promise<ActionResult<{ entryId: string }>> {
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
+
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
 
   // Validate and sanitize the optional note field
   const safeNote = note ? note.trim().slice(0, 500) : null;
@@ -192,6 +205,9 @@ export async function removeGameFromList(
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
 
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
+
   const list = await prisma.gameList.findUnique({
     where: { id: listId },
     select: { userId: true },
@@ -217,6 +233,9 @@ export async function toggleListLike(
 ): Promise<ActionResult<{ liked: boolean }>> {
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
+
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
 
   const userId = session.user.id;
 
@@ -283,6 +302,9 @@ export async function reorderListEntries(
 ): Promise<ActionResult> {
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
+
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
 
   const list = await prisma.gameList.findUnique({
     where: { id: listId },

@@ -10,6 +10,7 @@ import { recordActivity, invalidateAuthorFeeds } from "@/server/queries/feed";
 import { enqueueJob } from "@/server/jobs/queue";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import type { ActionResult } from "./log-game";
+import { guardAction } from "@/lib/action-guard";
 
 const reviewSchema = z.object({
   gameId: z.string().cuid(),
@@ -28,6 +29,9 @@ export async function createReview(
   if (!session?.user?.id) {
     return { success: false, error: "You must be signed in." };
   }
+
+  const tooFast = await guardAction(session.user.id, "create");
+  if (tooFast) return tooFast;
 
   const parsed = reviewSchema.safeParse(input);
   if (!parsed.success) {
@@ -75,6 +79,9 @@ export async function deleteReview(
     return { success: false, error: "You must be signed in." };
   }
 
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
+
   try {
     const review = await prisma.review.findUnique({
       where: { id: reviewId },
@@ -109,6 +116,9 @@ export async function toggleReviewLike(
   if (!session?.user?.id) {
     return { success: false, error: "You must be signed in." };
   }
+
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
 
   const userId = session.user.id;
 

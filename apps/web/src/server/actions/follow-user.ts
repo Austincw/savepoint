@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { enqueueJob } from "@/server/jobs/queue";
 import { invalidateUser, invalidateFollowerFeeds } from "@/lib/cache";
 import type { ActionResult } from "./log-game";
+import { guardAction } from "@/lib/action-guard";
 
 // Toggle follow/unfollow for a user
 export async function toggleFollow(
@@ -15,6 +16,9 @@ export async function toggleFollow(
   if (!session?.user?.id) {
     return { success: false, error: "You must be signed in." };
   }
+
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
 
   const followerId = session.user.id;
 
