@@ -1,6 +1,6 @@
 # Spec: anti-spam foundation — V1
 
-Status: DRAFT (awaiting owner review). Comes before mentions so every later feature inherits it.
+Status: DRAFT v2 (owner answers folded in 2026-12-18; awaiting final go). Comes before mentions so every later feature inherits it.
 Depends on: review-comments, safety.
 
 ## Objective
@@ -30,6 +30,19 @@ Make spam and flooding hard before more social features arrive: close the rate-l
 - The author can't change the tag after posting (comments can't be edited). Others can report it with the existing "Spoiler" reason.
 - Data: one new yes/no column on comments (default no), so existing comments are untouched.
 
+### 4. Adjustable settings (owner request)
+- Every number above lives in ONE file, `lib/anti-spam-config.ts`, with its default and a short comment. Nothing else in the code has a hard-coded limit.
+- Each value can be overridden by an environment variable (for example `SPAM_COMMENT_MAX_LINKS=3`), set in Vercel with no code change (a redeploy applies it). A missing, non-numeric or out-of-range override is ignored and the default is used, so a typo can't switch protection off.
+- Adjustable: links allowed per comment, reply, review and list text; hours an account counts as new; hours a repeat is refused; the per-minute action limit; the hourly cap on reviews and lists; the hourly comment cap.
+- A master switch `SPAM_CHECKS_ENABLED=false` turns the content check off in an emergency (rate limits stay on).
+- Our refusal messages name the rule but not the exact number, as Reddit does, so the numbers are harder to game.
+
+### 5. Lists
+- List titles and descriptions get the same content check (owner decision), with the review link allowance.
+
+## What other platforms do (researched 2026-12-18)
+No big platform publishes exact numbers, and Reddit says outright that thresholds are hidden to deter gaming. The patterns we found: new or low-reputation accounts are gated from posting (Reddit uses account age, karma and verified email); links are the main spam signal (YouTube lets creators hold comments with links for review; Instagram comment links are not clickable); repeated identical comments are a known trigger for Instagram's temporary action blocks; Instagram reportedly caps at 5 @mentions per comment (unverified). We found nothing public from Letterboxd beyond its terms banning spam and multiple accounts. Our rules match these patterns; the numbers are our own starting point, which is why they are adjustable.
+
 ## Not in V1 (decided: later)
 Language/profanity filter (needs per-user setting and careful word lists; the content check is where it will plug in), automatic spoiler flagging from reports, captchas, email confirmation (needs your domain), automatic detection of spam accounts, a moderation screen.
 
@@ -38,7 +51,7 @@ Tests first for the pure content check (every rule, boundary counts, new-account
 
 ## Boundaries
 - Always: refuse before saving; generic messages that don't teach evasion beyond the rule shown; log rule names only.
-- Ask first: raising or lowering the numbers above; applying the check to lists, bios or log notes.
+- Ask first: changing the defaults; applying the check to bios or log notes.
 - Never: delete or rewrite anyone's existing content; reveal other people's rate-limit status; block based on guessing someone's intent.
 
 ## Success Criteria
@@ -46,8 +59,8 @@ Tests first for the pure content check (every rule, boundary counts, new-account
 2. A comment or review with too many links, a link from a day-old account, or a repeat of your own text from the last 24 hours is refused with a clear reason and not saved.
 3. Normal posts (including "GOTY!!!", game titles, one link) go through unchanged.
 4. A comment tagged as spoiler is hidden behind a reveal for everyone, including in the author's own view.
-5. One database migration (additive, applied to dev and prod before merge); everything else is code.
+5. Changing a limit needs only an environment variable (or the defaults file), never edits scattered through the code; an invalid override falls back to the default.
+6. One database migration (additive, applied to dev and prod before merge); everything else is code.
 
 ## Open Questions
-1. Are the numbers right: 2 links for comments, 3 for reviews, 24 hours for "new account", 10 creations an hour?
-2. Should list titles/descriptions get the content check too? (Recommended: yes, same rules, since they are public text.)
+None blocking. Later idea (from Reddit): treat an account as "new" until it is a day old AND has some activity or a confirmed email (needs your domain).
