@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ANTI_SPAM_DEFAULTS } from "@/lib/anti-spam-config";
 
-const mocks = vi.hoisted(() => ({ userFind: vi.fn(), exists: vi.fn(), set: vi.fn() }));
+const mocks = vi.hoisted(() => ({ userFind: vi.fn(), reviewFind: vi.fn(), exists: vi.fn(), set: vi.fn() }));
 
-vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: mocks.userFind } } }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: { user: { findUnique: mocks.userFind }, review: { findUnique: mocks.reviewFind } },
+}));
 vi.mock("@/lib/redis", () => ({ redis: { exists: mocks.exists, set: mocks.set } }));
 
-import { guardContent, rememberContent } from "./content-guard";
+import { guardContent, guardList, guardReview, listText, rememberContent, rememberList, rememberReview } from "./content-guard";
 
 const NOW = new Date("2026-12-18T12:00:00Z");
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000);
@@ -18,6 +20,7 @@ beforeEach(() => {
   mocks.userFind.mockResolvedValue({ createdAt: hoursAgo(24 * 60) });
   mocks.exists.mockResolvedValue(0);
   mocks.set.mockResolvedValue("OK");
+  mocks.reviewFind.mockResolvedValue(null);
 });
 
 describe("guardContent", () => {
@@ -136,5 +139,84 @@ describe("rememberContent", () => {
     mocks.set.mockRejectedValue(new Error("down"));
     await expect(rememberContent({ userId: "u1", kind: "comment", text: long })).resolves.toBeUndefined();
     err.mockRestore();
+  });
+});
+
+describe("guardReview", () => {
+  it("checks the review text as a review", async () => {
+    mocks.exists.mockResolvedValue(1);
+    expect(await guardReview({ userId: "u1", gameId: "g1", body: long, isPrivate: false })).toMatchObject({ rule: "repeat" });
+    expect(mocks.exists.mock.calls[0][0]).toMatch(/:review:/);
+  });
+
+  it("skips private reviews entirely (only the author can see them)", async () => {
+    expect(await guardReview({ userId: "u1", gameId: "g1", body: "https://a.com ".repeat(9), isPrivate: true })).toEqual({ ok: true });
+    expect(mocks.userFind).not.toHaveBeenCalled();
+  });
+
+  it("lets the same game's review keep or restore its own text (edit, or delete and rewrite)", async () => {
+    mocks.exists.mockResolvedValue(1);
+    mocks.reviewFind.mockResolvedValue({ body: long });
+    expect(await guardReview({ userId: "u1", gameId: "g1", body: long, isPrivate: false })).toEqual({ ok: true });
+  });
+
+  it("still refuses an edit that copies text posted elsewhere", async () => {
+    mocks.exists.mockResolvedValue(1);
+    mocks.reviewFind.mockResolvedValue({ body: "An older, different review text." });
+    expect(await guardReview({ userId: "u1", gameId: "g1", body: long, isPrivate: false })).toMatchObject({ rule: "repeat" });
+  });
+});
+
+describe("guardList", () => {
+  it("joins title and description", () => {
+    expect(listText("Stealth", "My picks")).toBe("Stealth\nMy picks");
+    expect(listText("Stealth", null)).toBe("Stealth");
+    expect(listText("Stealth", "")).toBe("Stealth");
+  });
+
+  it("refuses a new list with too many links in the description", async () => {
+    const description = "https://a.com https://b.com https://c.com https://d.com";
+    expect(await guardList({ userId: "u1", title: "My list", description, isPublic: true })).toMatchObject({
+      rule: "too_many_links",
+    });
+  });
+
+  it("skips private lists", async () => {
+    mocks.userFind.mockResolvedValue({ createdAt: hoursAgo(1) });
+    expect(await guardList({ userId: "u1", title: "https://a.com", isPublic: false })).toEqual({ ok: true });
+  });
+
+  it("treats an edit that leaves the text unchanged as fine", async () => {
+    mocks.exists.mockResolvedValue(1);
+    const previous = { title: "Best stealth games ever made", description: "My ranked picks" };
+    expect(await guardList({ userId: "u1", ...previous, isPublic: true, previous })).toEqual({ ok: true });
+  });
+
+  it("refuses an edit that copies text from another list", async () => {
+    mocks.exists.mockResolvedValue(1);
+    expect(
+      await guardList({
+        userId: "u1",
+        title: "Best stealth games ever made",
+        description: "My ranked picks",
+        isPublic: true,
+        previous: { title: "Old title", description: null },
+      })
+    ).toMatchObject({ rule: "repeat" });
+  });
+});
+
+describe("rememberReview / rememberList", () => {
+  it("remember public text, as the right kind", async () => {
+    await rememberReview({ userId: "u1", body: long, isPrivate: false });
+    await rememberList({ userId: "u1", title: "Best stealth games ever made", description: "My ranked picks", isPublic: true });
+    expect(mocks.set.mock.calls[0][0]).toMatch(/:review:/);
+    expect(mocks.set.mock.calls[1][0]).toMatch(/:list:/);
+  });
+
+  it("remember nothing for private reviews and lists", async () => {
+    await rememberReview({ userId: "u1", body: long, isPrivate: true });
+    await rememberList({ userId: "u1", title: "Best stealth games ever made", description: "My ranked picks", isPublic: false });
+    expect(mocks.set).not.toHaveBeenCalled();
   });
 });

@@ -13,9 +13,9 @@ Order: tests first for each pure piece, then wiring. Each task ends with tsc, es
 - [ ] **Checkpoint A**: all green; owner check on messages and numbers
 
 ## Phase 3: Content check wiring
-- [ ] **A6 (M)** Wire `guardContent` before saving and `rememberContent` after, into comment create and reply routes (no notification on refusal); route tests
-- [ ] **A7 (M)** Wire into review create/edit (website action and `/api/reviews` routes) and list title/description (actions and `/api/lists`); pass `previousText` on edits (unchanged text is not a repeat of itself) and call `rememberContent` after create and after an edit that changed the text; tests
-- [ ] **A8 (S)** Show the refusal reason in the comment, review and list forms (existing error displays; check wording)
+- [x] **A6 (M)** Wire `guardContent` before saving and `rememberContent` after, into comment create and reply routes (no notification on refusal); route tests
+- [x] **A7 (M)** Wire into review create/edit (website action and `/api/reviews` routes) and list title/description (actions and `/api/lists`); pass `previousText` on edits (unchanged text is not a repeat of itself) and call `rememberContent` after create and after an edit that changed the text; tests
+- [x] **A8 (S)** Show the refusal reason in the comment, review and list forms (existing error displays; check wording)
 
 ## Phase 4: Spoiler tags on comments
 - [ ] **A9 (S)** Schema: `Comment.hasSpoilers Boolean @default(false)` + migration; apply to DEV only

@@ -11,6 +11,7 @@ import { enqueueJob } from "@/server/jobs/queue";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import type { ActionResult } from "./log-game";
 import { guardAction } from "@/lib/action-guard";
+import { guardReview, rememberReview } from "@/server/queries/content-guard";
 
 const reviewSchema = z.object({
   gameId: z.string().cuid(),
@@ -42,8 +43,13 @@ export async function createReview(
   const userId = session.user.id;
 
   try {
+    // Anti-spam: refused text is never saved or announced
+    const verdict = await guardReview({ userId, gameId, body, isPrivate });
+    if (!verdict.ok) return { success: false, error: verdict.message };
+
     // One review per user per game; its rating comes from the game log
     const review = await saveReview({ userId, gameId, body, hasSpoilers, isPrivate });
+    await rememberReview({ userId, body, isPrivate });
 
     // Record activity (only for public reviews)
     if (isPrivate) {

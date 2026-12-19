@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   withRateLimit: vi.fn(),
   commentCreate: vi.fn(),
   enqueueJob: vi.fn(),
+  guardContent: vi.fn(),
+  rememberContent: vi.fn(),
 }));
 
 vi.mock("@/server/queries/safety", () => ({
@@ -22,6 +24,10 @@ vi.mock("@/server/queries/safety", () => ({
 vi.mock("@/lib/session", () => ({ getSessionUser: mocks.getSessionUser }));
 vi.mock("@/lib/ratelimit", () => ({ withRateLimit: mocks.withRateLimit }));
 vi.mock("@/lib/prisma", () => ({ prisma: { comment: { create: mocks.commentCreate } } }));
+vi.mock("@/server/queries/content-guard", () => ({
+  guardContent: mocks.guardContent,
+  rememberContent: mocks.rememberContent,
+}));
 vi.mock("@/server/jobs/queue", () => ({ enqueueJob: mocks.enqueueJob }));
 vi.mock("@/lib/feature-flags", () => ({ commentsEnabled: mocks.commentsEnabled }));
 vi.mock("@/server/queries/reviews", () => ({ getReviewById: mocks.getReviewById }));
@@ -178,6 +184,7 @@ describe("POST /api/reviews/[id]/comments", () => {
     mocks.isBlockedEitherWay.mockResolvedValue(false);
     mocks.commentsEnabled.mockReturnValue(true);
     mocks.withRateLimit.mockResolvedValue(null);
+    mocks.guardContent.mockResolvedValue({ ok: true });
     mocks.getSessionUser.mockResolvedValue({ id: "viewer" });
     mocks.getReviewById.mockResolvedValue({
       ...review(),
@@ -185,6 +192,40 @@ describe("POST /api/reviews/[id]/comments", () => {
     });
     mocks.commentCreate.mockResolvedValue(created());
     mocks.getCommentContext.mockResolvedValue(null);
+  });
+
+  describe("anti-spam content check", () => {
+    it("refuses text the check rejects: 422 with the reason, nothing saved, nobody notified", async () => {
+      mocks.guardContent.mockResolvedValue({
+        ok: false,
+        rule: "too_many_links",
+        message: "There are too many links in this post. Remove some and try again.",
+      });
+
+      const res = await post({ body: "spam https://a.com https://b.com https://c.com" });
+
+      expect(res.status).toBe(422);
+      expect((await res.json()).error).toMatch(/too many links/);
+      expect(mocks.commentCreate).not.toHaveBeenCalled();
+      expect(mocks.enqueueJob).not.toHaveBeenCalled();
+      expect(mocks.rememberContent).not.toHaveBeenCalled();
+    });
+
+    it("checks the signed-in user's text as a comment", async () => {
+      await post({ body: "nice take" });
+      expect(mocks.guardContent).toHaveBeenCalledWith({ userId: "viewer", kind: "comment", text: "nice take" });
+    });
+
+    it("records the text after saving, so a repeat is caught next time", async () => {
+      await post({ body: "nice take" });
+      expect(mocks.rememberContent).toHaveBeenCalledWith({ userId: "viewer", kind: "comment", text: "nice take" });
+    });
+
+    it("does not run the check for a request that is already refused (blocked, missing review)", async () => {
+      mocks.getReviewById.mockResolvedValue(null);
+      await post({ body: "nice take" });
+      expect(mocks.guardContent).not.toHaveBeenCalled();
+    });
   });
 
   it("is a 404 when comments are switched off", async () => {

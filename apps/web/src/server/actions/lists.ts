@@ -11,6 +11,7 @@ import { invalidateAuthorFeeds } from "@/server/queries/feed";
 import type { ActionResult } from "./log-game";
 import type { ListType } from "@/lib/db";
 import { guardAction } from "@/lib/action-guard";
+import { guardList, guardListUpdate, rememberList, rememberListUpdate } from "@/server/queries/content-guard";
 
 // ============================================================
 // Game List Server Actions
@@ -25,6 +26,16 @@ const listSchema = z.object({
 });
 
 export type CreateListInput = z.infer<typeof listSchema>;
+
+// For edits: only the fields that were sent. (listSchema.partial() would fill in the
+// defaults, so editing a title would also make a private list public.)
+const listUpdateSchema = z.object({
+  title: listSchema.shape.title.optional(),
+  description: listSchema.shape.description,
+  type: z.enum(["CUSTOM", "WISHLIST", "BACKLOG", "FAVORITES"]).optional(),
+  isPublic: z.boolean().optional(),
+  isRanked: z.boolean().optional(),
+});
 
 // Create a new list
 export async function createList(
@@ -42,6 +53,10 @@ export async function createList(
   const { title, description, type, isPublic, isRanked } = parsed.data;
 
   try {
+    // Anti-spam: refused text is never saved or announced
+    const verdict = await guardList({ userId: session.user.id, title, description, isPublic });
+    if (!verdict.ok) return { success: false, error: verdict.message };
+
     const list = await prisma.gameList.create({
       data: {
         userId: session.user.id,
@@ -52,6 +67,7 @@ export async function createList(
         isRanked,
       },
     });
+    await rememberList({ userId: session.user.id, title, description, isPublic });
 
     if (isPublic) {
       await recordActivity({
@@ -84,17 +100,21 @@ export async function updateList(
 
   const list = await prisma.gameList.findUnique({
     where: { id: listId },
-    select: { userId: true },
+    select: { userId: true, title: true, description: true, isPublic: true },
   });
 
   if (!list || list.userId !== session.user.id) {
     return { success: false, error: "List not found." };
   }
 
-  const parsed = listSchema.partial().safeParse(input);
+  const parsed = listUpdateSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Invalid input." };
 
   try {
+    // Anti-spam: check the list as it will be after this edit
+    const verdict = await guardListUpdate(session.user.id, list, parsed.data);
+    if (!verdict.ok) return { success: false, error: verdict.message };
+
     await prisma.gameList.update({
       where: { id: listId },
       data: {
@@ -104,6 +124,7 @@ export async function updateList(
       },
     });
 
+    await rememberListUpdate(session.user.id, list, parsed.data);
     if (parsed.data.isPublic === false) await invalidateAuthorFeeds(session.user.id);
     if (session.user.username) invalidateUser(session.user.username);
     return { success: true, data: undefined };
