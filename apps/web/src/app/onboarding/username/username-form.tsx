@@ -140,6 +140,9 @@ export function UsernameForm() {
       >
         {isSubmitting ? "Saving…" : "Claim username"}
       </Button>
+      <p className="text-center text-xs text-muted-foreground">
+        Pick carefully: your username can&apos;t be changed for now. People tag you with it, as @username.
+      </p>
     </form>
   );
 }

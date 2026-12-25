@@ -18,9 +18,9 @@ Each task ends with tsc, eslint and the tests green. Dev database only until the
 - [x] **M7 (S)** Review data (review page, game page, profile and list queries) includes `mentions`; the review-card and review page pass them down; tests on the mapping
 
 ## Phase 4: Screens
-- [ ] **M8 (M)** `MentionText` component (renders `splitMentions` pieces: plain text stays text, recognised names are links to `/users/<current username>`; never HTML); used in `comment-item`, `review-card` (full and clamped) and the review page; keeps whitespace and line breaks; component tests for rendering and escaping (`<script>` text stays text)
-- [ ] **M9 (S)** Notification list: mention rows show the right icon, text and link (check the existing page); deleted or private targets do not leave a dead link
-- [ ] **M10 (S)** Onboarding username page: "can't be changed for now" line beside the Continue button (and on the register form if it asks for a username); wording that stays true if renaming is added later
+- [x] **M8 (M)** `MentionText` component (renders `splitMentions` pieces: plain text stays text, recognised names are links to `/users/<current username>`; never HTML); used in `comment-item`, `review-card` (full and clamped) and the review page; keeps whitespace and line breaks; component tests for rendering and escaping (`<script>` text stays text)
+- [x] **M9 (S)** Notification list: mention rows show the right icon, text and link (check the existing page); deleted or private targets do not leave a dead link
+- [x] **M10 (S)** Onboarding username page: "can't be changed for now" line beside the Continue button (and on the register form if it asks for a username); wording that stays true if renaming is added later
 - [ ] **Checkpoint B**: browser click-through on dev (comment with a mention, reply, review mention, edit, block, notification, rename-proof link)
 
 ## Phase 5: Type-ahead

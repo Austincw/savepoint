@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { commentsApi } from "@/lib/comments-client";
 import type { ApiComment } from "@/lib/comments";
 import { UserSafetyMenu } from "@/components/safety/user-safety-menu";
+import { MentionText } from "@/components/mention-text";
 import { CommentVote } from "./comment-vote";
 
 interface CommentItemProps {
@@ -109,7 +110,7 @@ export function CommentItem({
               ⚠ Spoiler: click to reveal
             </button>
           ) : (
-            <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground/90">{comment.body}</p>
+            <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground/90"><MentionText text={comment.body ?? ""} mentions={comment.mentions} /></p>
           )
         )}
 

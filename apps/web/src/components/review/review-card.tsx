@@ -7,6 +7,7 @@ import { MessageCircleIcon } from "lucide-react";
 import { commentsEnabled } from "@/lib/feature-flags";
 import { StarRatingDisplay } from "@/components/rating/star-rating-display";
 import type { MentionRow } from "@/lib/mentions";
+import { MentionText } from "@/components/mention-text";
 import { LikeButton } from "./like-button";
 
 export interface ReviewCardUser {
@@ -125,10 +126,10 @@ export function ReviewCard({
               ⚠ Spoilers — click to reveal
             </span>
           </summary>
-          <p className="text-sm text-foreground/90 leading-relaxed">{review.body}</p>
+          <p className="text-sm text-foreground/90 leading-relaxed"><MentionText text={review.body} mentions={review.mentions} /></p>
         </details>
       ) : (
-        <p className="text-sm text-foreground/90 leading-relaxed line-clamp-4">{review.body}</p>
+        <p className="text-sm text-foreground/90 leading-relaxed line-clamp-4"><MentionText text={review.body} mentions={review.mentions} /></p>
       )}
 
       {/* Optional: game link (shown on profile/feed, hidden on game page) */}
