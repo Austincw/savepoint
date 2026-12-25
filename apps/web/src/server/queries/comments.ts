@@ -15,6 +15,11 @@ const AUTHOR_SELECT = {
 
 const PREVIEW_REPLIES = 3;
 
+// Recognised @names ride along with every comment read (no extra round trips)
+const MENTIONS = {
+  mentions: { select: { handle: true, mentionedUser: { select: { username: true } } } },
+} as const;
+
 interface ReadOptions {
   limit: number;
   cursor?: string | null;
@@ -56,13 +61,14 @@ export async function getTopLevelComments(
     take: limit + 1, // one extra row tells us whether another page exists
     include: {
       user: { select: AUTHOR_SELECT },
+      ...MENTIONS,
       ...viewerVote(viewerId),
       _count: { select: { replies: { where: { deletedAt: null, ...exclude } } } },
       replies: {
         where: { deletedAt: null, ...exclude },
         orderBy: { createdAt: "asc" },
         take: PREVIEW_REPLIES,
-        include: { user: { select: AUTHOR_SELECT }, ...viewerVote(viewerId) },
+        include: { user: { select: AUTHOR_SELECT }, ...MENTIONS, ...viewerVote(viewerId) },
       },
     },
   });
@@ -90,7 +96,7 @@ export async function getReplies(parentId: string, opts: ReadOptions): Promise<C
     },
     orderBy: { createdAt: "asc" },
     take: limit + 1,
-    include: { user: { select: AUTHOR_SELECT }, ...viewerVote(viewerId) },
+    include: { user: { select: AUTHOR_SELECT }, ...MENTIONS, ...viewerVote(viewerId) },
   });
 
   const page = buildPaginatedResult(rows, limit);

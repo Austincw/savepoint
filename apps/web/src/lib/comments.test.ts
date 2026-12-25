@@ -199,7 +199,32 @@ describe("toApiComment", () => {
       isMine: false,
       replyCount: 2,
       hasSpoilers: false,
+      mentions: [],
       author: { username: "alice", displayName: "Alice A", avatarUrl: "https://example.com/a.png" },
+    });
+  });
+
+  describe("mentions", () => {
+    const mention = (handle: string, username: string | null) => ({ handle, mentionedUser: { username } });
+
+    it("lists who was mentioned: the handle as typed and the person's current username", () => {
+      const mapped = toApiComment({ ...row, mentions: [mention("alice", "alice_new"), mention("bob", "bob")] });
+      expect(mapped.mentions).toEqual([
+        { handle: "alice", username: "alice_new" },
+        { handle: "bob", username: "bob" },
+      ]);
+    });
+
+    it("leaves out anyone without a username", () => {
+      expect(toApiComment({ ...row, mentions: [mention("ghost", null)] }).mentions).toEqual([]);
+    });
+
+    it("shows none for a deleted comment", () => {
+      expect(toApiComment({ ...row, deletedAt: new Date(), mentions: [mention("bob", "bob")] }).mentions).toEqual([]);
+    });
+
+    it("never leaks the mentioned person's id", () => {
+      expect(JSON.stringify(toApiComment({ ...row, mentions: [mention("bob", "bob")] }))).not.toContain("mentionedUserId");
     });
   });
 

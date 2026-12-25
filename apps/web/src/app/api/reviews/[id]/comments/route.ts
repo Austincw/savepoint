@@ -11,6 +11,7 @@ import { parseCommentBody, parseSpoilerFlag, resolveParent, toApiComment } from 
 import { enqueueJob } from "@/server/jobs/queue";
 import { getHiddenUserIds, isBlockedEitherWay } from "@/server/queries/safety";
 import { guardContent, withRelease } from "@/server/queries/content-guard";
+import { type ResolvedMention, resolveMentions } from "@/server/mentions/resolve";
 
 export const runtime = "nodejs";
 
@@ -116,6 +117,14 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const verdict = await guardContent({ userId: user.id, kind: "comment", text: text.body });
   if (!verdict.ok) return NextResponse.json({ error: verdict.message }, { status: 422 });
 
+  // Who is mentioned. A failure here never fails the comment: it just has no mentions.
+  let mentioned: ResolvedMention[] = [];
+  try {
+    mentioned = await resolveMentions({ authorId: user.id, text: text.body, visible: !review.isPrivate });
+  } catch (err) {
+    console.error("[comments] could not look up mentions:", err);
+  }
+
   const comment = await withRelease(verdict, () => prisma.comment.create({
     data: {
       userId: user.id,
@@ -123,9 +132,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
       body: text.body,
       hasSpoilers: spoiler.value,
       parentId: parent.parentId,
+      ...(mentioned.length > 0
+        ? { mentions: { create: mentioned.map((m) => ({ mentionedUserId: m.userId, handle: m.handle })) } }
+        : {}),
     },
     include: {
       user: { select: { username: true, displayName: true, name: true, avatarUrl: true, image: true } },
+      mentions: { select: { handle: true, mentionedUser: { select: { username: true } } } },
     },
   }));
 
@@ -150,6 +163,30 @@ export async function POST(req: NextRequest, context: RouteContext) {
         linkUrl: `/reviews/${reviewId}#comment-${comment.id}`,
       },
     });
+  }
+
+  // Mentioned people hear about it too, except anyone this comment already notifies
+  // (the review author on a top-level comment, the author replied to on a reply): one ping each.
+  const toNotify = mentioned.filter((m) => m.userId !== recipientId);
+  if (toNotify.length > 0) {
+    const actorName = comment.user.displayName ?? comment.user.name ?? comment.user.username ?? "Someone";
+    const results = await Promise.allSettled(
+      toNotify.map((m) =>
+        enqueueJob({
+          type: "send-notification",
+          payload: {
+            recipientId: m.userId,
+            type: "MENTIONED",
+            actorId: user.id,
+            actorName,
+            actorAvatar: comment.user.avatarUrl ?? comment.user.image ?? undefined,
+            message: `mentioned you in a comment on ${review.game.title}`,
+            linkUrl: `/reviews/${reviewId}#comment-${comment.id}`,
+          },
+        })
+      )
+    );
+    for (const r of results) if (r.status === "rejected") console.error("[comments] mention notification failed:", r.reason);
   }
 
   return NextResponse.json({ data: toApiComment(comment, user.id) }, { status: 201 });

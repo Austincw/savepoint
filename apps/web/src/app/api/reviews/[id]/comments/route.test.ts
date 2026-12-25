@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   enqueueJob: vi.fn(),
   guardContent: vi.fn(),
   release: vi.fn(),
+  resolveMentions: vi.fn(),
 }));
 
 vi.mock("@/server/queries/safety", () => ({
@@ -35,6 +36,7 @@ vi.mock("@/server/queries/content-guard", () => ({
     }
   },
 }));
+vi.mock("@/server/mentions/resolve", () => ({ resolveMentions: mocks.resolveMentions }));
 vi.mock("@/server/jobs/queue", () => ({ enqueueJob: mocks.enqueueJob }));
 vi.mock("@/lib/feature-flags", () => ({ commentsEnabled: mocks.commentsEnabled }));
 vi.mock("@/server/queries/reviews", () => ({ getReviewById: mocks.getReviewById }));
@@ -192,6 +194,7 @@ describe("POST /api/reviews/[id]/comments", () => {
     mocks.commentsEnabled.mockReturnValue(true);
     mocks.withRateLimit.mockResolvedValue(null);
     mocks.guardContent.mockResolvedValue({ ok: true, release: mocks.release });
+    mocks.resolveMentions.mockResolvedValue([]);
     mocks.getSessionUser.mockResolvedValue({ id: "viewer" });
     mocks.getReviewById.mockResolvedValue({
       ...review(),
@@ -199,6 +202,101 @@ describe("POST /api/reviews/[id]/comments", () => {
     });
     mocks.commentCreate.mockResolvedValue(created());
     mocks.getCommentContext.mockResolvedValue(null);
+  });
+
+  describe("mentions", () => {
+    const alice = { userId: "u-alice", handle: "alice", username: "alice" };
+    const bob = { userId: "u-bob", handle: "bob", username: "bob" };
+    const mentionJobs = () =>
+      mocks.enqueueJob.mock.calls.map((c) => c[0]).filter((j) => j.payload.type === "MENTIONED");
+
+    it("asks who the text mentions, as the signed-in author, for a public review", async () => {
+      await post({ body: "hi @alice" });
+      expect(mocks.resolveMentions).toHaveBeenCalledWith({ authorId: "viewer", text: "hi @alice", visible: true });
+    });
+
+    it("saves the mention rows together with the comment", async () => {
+      mocks.resolveMentions.mockResolvedValue([alice, bob]);
+      await post({ body: "hi @alice @bob" });
+      expect(mocks.commentCreate.mock.calls[0][0].data.mentions).toEqual({
+        create: [
+          { mentionedUserId: "u-alice", handle: "alice" },
+          { mentionedUserId: "u-bob", handle: "bob" },
+        ],
+      });
+    });
+
+    it("saves no mention rows when nobody was mentioned", async () => {
+      await post({ body: "hi there" });
+      expect(mocks.commentCreate.mock.calls[0][0].data.mentions).toBeUndefined();
+    });
+
+    it("notifies each mentioned person once, linking to the comment", async () => {
+      mocks.resolveMentions.mockResolvedValue([alice, bob]);
+      await post({ body: "hi @alice @bob" });
+      const jobs = mentionJobs();
+      expect(jobs.map((j) => j.payload.recipientId).sort()).toEqual(["u-alice", "u-bob"]);
+      expect(jobs[0].payload).toMatchObject({
+        type: "MENTIONED",
+        actorId: "viewer",
+        message: "mentioned you in a comment on Hades",
+        linkUrl: "/reviews/r1#comment-new1",
+      });
+    });
+
+    it("does not ping the review author twice for a top-level comment that mentions them", async () => {
+      mocks.resolveMentions.mockResolvedValue([{ userId: "author", handle: "authorname", username: "authorname" }, alice]);
+      await post({ body: "@authorname @alice" });
+      const all = mocks.enqueueJob.mock.calls.map((c) => c[0].payload);
+      expect(all.filter((p) => p.recipientId === "author").map((p) => p.type)).toEqual(["REVIEW_COMMENTED"]);
+      expect(mentionJobs().map((j) => j.payload.recipientId)).toEqual(["u-alice"]);
+    });
+
+    it("does not ping the person being replied to twice", async () => {
+      mocks.getCommentContext.mockResolvedValue({ id: "p1", userId: "u-alice", reviewId: "r1", parentId: null, deletedAt: null });
+      mocks.resolveMentions.mockResolvedValue([alice, bob]);
+      await post({ body: "@alice @bob", parentId: "p1" });
+      const all = mocks.enqueueJob.mock.calls.map((c) => c[0].payload);
+      expect(all.filter((p) => p.recipientId === "u-alice").map((p) => p.type)).toEqual(["COMMENT_REPLIED"]);
+      expect(mentionJobs().map((j) => j.payload.recipientId)).toEqual(["u-bob"]);
+    });
+
+    it("does not treat the review author as already notified when replying to someone else", async () => {
+      mocks.getCommentContext.mockResolvedValue({ id: "p1", userId: "u-alice", reviewId: "r1", parentId: null, deletedAt: null });
+      mocks.resolveMentions.mockResolvedValue([{ userId: "author", handle: "authorname", username: "authorname" }]);
+      await post({ body: "@authorname", parentId: "p1" });
+      expect(mentionJobs().map((j) => j.payload.recipientId)).toEqual(["author"]);
+    });
+
+    it("mentions nobody in a private review", async () => {
+      mocks.getReviewById.mockResolvedValue({ ...review({ userId: "viewer", isPrivate: true }), game: { title: "Hades" } });
+      await post({ body: "hi @alice" });
+      expect(mocks.resolveMentions).toHaveBeenCalledWith(expect.objectContaining({ visible: false }));
+    });
+
+    it("never fails the comment if looking up mentions breaks", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mocks.resolveMentions.mockRejectedValue(new Error("db down"));
+      const res = await post({ body: "hi @alice" });
+      expect(res.status).toBe(201);
+      expect(mocks.commentCreate.mock.calls[0][0].data.mentions).toBeUndefined();
+    });
+
+    it("never fails the comment if a mention notification cannot be queued", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mocks.resolveMentions.mockResolvedValue([alice]);
+      mocks.enqueueJob.mockImplementation(async (job: { payload: { type: string } }) => {
+        if (job.payload.type === "MENTIONED") throw new Error("queue down");
+      });
+      expect((await post({ body: "hi @alice" })).status).toBe(201);
+    });
+
+    it("sends nothing about mentions for a refused comment", async () => {
+      mocks.guardContent.mockResolvedValue({ ok: false, rule: "repeat", message: "You already posted this recently." });
+      await post({ body: "hi @alice" });
+      expect(mocks.resolveMentions).not.toHaveBeenCalled();
+      expect(mocks.enqueueJob).not.toHaveBeenCalled();
+    });
   });
 
   describe("spoiler tag", () => {

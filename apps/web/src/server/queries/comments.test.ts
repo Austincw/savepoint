@@ -50,6 +50,9 @@ describe("getTopLevelComments", () => {
     const args = mocks.findMany.mock.calls[0][0];
     expect(args.where.userId).toEqual({ notIn: ["bad"] });
     expect(args.include.replies.where.userId).toEqual({ notIn: ["bad"] });
+    // mentions come along with the comments and their replies (one query, no extra round trips)
+    expect(args.include.mentions).toEqual({ select: { handle: true, mentionedUser: { select: { username: true } } } });
+    expect(args.include.replies.include.mentions).toBeDefined();
   });
 
   it("loads only the viewer's own vote, and none when signed out", async () => {

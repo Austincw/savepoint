@@ -134,6 +134,8 @@ export interface CommentWithRelations extends CommentRow {
   votes?: { value: number }[]; // the viewer's own vote only (empty/absent when signed out)
   _count?: { replies: number }; // live (non-deleted) replies
   replies?: CommentWithRelations[];
+  // Who was mentioned: the handle as typed, and that person's username now
+  mentions?: { handle: string; mentionedUser: { username: string | null } }[];
 }
 
 export interface ApiComment {
@@ -147,6 +149,8 @@ export interface ApiComment {
   isMine: boolean; // true only for the signed-in viewer's own live comments
   replyCount: number;
   hasSpoilers: boolean; // shown behind a click-to-reveal; always false for deleted comments
+  // Recognised @names in the body: what was typed and the person's CURRENT username
+  mentions: { handle: string; username: string }[];
   author: { username: string | null; displayName: string | null; avatarUrl: string | null } | null;
   replies?: ApiComment[];
 }
@@ -168,6 +172,11 @@ export function toApiComment(row: CommentWithRelations, viewerId?: string | null
     isMine: !shown.isDeleted && !!viewerId && row.userId === viewerId,
     replyCount: row._count?.replies ?? 0,
     hasSpoilers: !shown.isDeleted && row.hasSpoilers === true,
+    mentions: shown.isDeleted
+      ? []
+      : (row.mentions ?? []).flatMap((m) =>
+          m.mentionedUser.username ? [{ handle: m.handle, username: m.mentionedUser.username }] : []
+        ),
     // A deleted comment shows no author, so "[deleted]" really is anonymous
     author: shown.isDeleted
       ? null
