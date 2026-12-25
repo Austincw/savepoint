@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { isMentionListOpen, MentionTextarea } from "@/components/mention-textarea";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -187,7 +188,13 @@ export function LogModal({ game, existingLog, existingReview, trigger }: LogModa
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger ?? defaultTrigger}</DialogTrigger>
 
-      <DialogContent className="bg-card border-border max-w-lg w-full max-h-[90vh] overflow-y-auto thin-scrollbar p-0">
+      <DialogContent
+        className="bg-card border-border max-w-lg w-full max-h-[90vh] overflow-y-auto thin-scrollbar p-0"
+        onEscapeKeyDown={(e) => {
+          // Escape closes the list of people first, and the window only when no list is showing
+          if (isMentionListOpen(e.target)) e.preventDefault();
+        }}
+      >
         {/* Header with game cover */}
         <div className="flex items-center gap-4 p-5 border-b border-border">
           {/* Cover thumbnail */}
@@ -331,11 +338,12 @@ export function LogModal({ game, existingLog, existingReview, trigger }: LogModa
             </button>
 
             {showReview && (
-              <textarea
+              <MentionTextarea
+                aria-label="Review"
                 rows={4}
                 placeholder="Write your thoughts about this game…"
                 value={reviewText}
-                onChange={(e) => setReviewText(e.target.value)}
+                onValueChange={setReviewText}
                 maxLength={2000}
                 className="w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
               />

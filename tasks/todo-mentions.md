@@ -25,8 +25,8 @@ Each task ends with tsc, eslint and the tests green. Dev database only until the
 
 ## Phase 5: Type-ahead
 - [x] **M11 (M)** `GET /api/users/mention-suggestions?q=` (signed in, rate limited, `q` 1 to 20 characters of the username alphabet): people you follow first, then others whose username starts with `q`; never yourself or anyone blocked either way; at most 6; returns only username, display name and avatar; tests incl. 401, validation, blocked, order
-- [x] **M12 (M)** Type-ahead in the comment box and the review editor: typing `@abc` at the cursor opens a list (arrow keys, Enter or Tab to pick, Escape to close, click/tap to pick); inserts `@username ` ; proper combobox/listbox accessibility; works at phone width; no request until a character follows the `@`; debounced and cancels stale requests
-- [ ] **Checkpoint C**: browser click-through of type-ahead on dev (keyboard and touch-size)
+- [x] **M12 (M)** Type-ahead in the comment box, the review editor and the log window's review box (added 2026-12-25 at the owner's request): typing `@abc` at the cursor opens a list (arrow keys, Enter or Tab to pick, Escape to close, click/tap to pick); inserts `@username ` ; proper combobox/listbox accessibility; works at phone width; no request until a character follows the `@`; debounced and cancels stale requests
+- [ ] **Checkpoint C**: browser click-through of type-ahead on dev (keyboard and touch-size), incl. the log window: Escape closes only the list, and the list is not cut off
 
 ## Phase 6: Gate
 - [ ] **M13 (M)** Real-database run (mentions saved, edited, removed, blocked, private; a renamed user still linked), security gate (`docs/security-gate-mentions.md`: notification flooding, enumeration of usernames and of who blocked whom, injection in rendering), docs, patch-notes line

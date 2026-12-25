@@ -8,6 +8,15 @@ import type { MentionSuggestion } from "@/server/queries/mention-suggestions";
 
 const DEBOUNCE_MS = 200;
 
+/** For windows that close on Escape: is this a mention textarea with its list showing? */
+export function isMentionListOpen(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLTextAreaElement &&
+    target.getAttribute("aria-haspopup") === "listbox" &&
+    target.hasAttribute("aria-activedescendant")
+  );
+}
+
 type MentionTextareaProps = Omit<ComponentProps<"textarea">, "value" | "onChange" | "ref"> & {
   value: string;
   onValueChange: (value: string) => void;
@@ -26,6 +35,7 @@ export function MentionTextarea({
 }: MentionTextareaProps) {
   const listId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const cursorAfterPick = useRef<number | null>(null);
 
   const [draft, setDraft] = useState<MentionDraft | null>(null);
@@ -64,6 +74,11 @@ export function MentionTextarea({
   const open = options.length > 0;
   const activeIndex = Math.max(0, options.findIndex((p) => p.username === activeName));
   const optionId = (index: number) => `${listId}-${index}`;
+
+  // Near the bottom of the screen or of a scrolling window, bring the whole list into view
+  useEffect(() => {
+    if (options.length > 0) listRef.current?.scrollIntoView({ block: "nearest" });
+  }, [options.length]);
 
   function track(next: MentionDraft | null) {
     setDraft(next);
@@ -135,10 +150,11 @@ export function MentionTextarea({
 
       {open && (
         <ul
+          ref={listRef}
           id={listId}
           role="listbox"
           aria-label="People to mention"
-          className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md sm:right-auto sm:w-72"
+          className="absolute inset-x-0 top-full z-20 mt-1 max-h-48 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md sm:right-auto sm:max-h-72 sm:w-72"
         >
           {options.map((person, index) => (
             <li
