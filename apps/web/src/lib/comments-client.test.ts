@@ -32,6 +32,14 @@ describe("commentsApi", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/comments/c1/replies");
   });
 
+  it("sends the spoiler tag only when it is ticked", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 201 }));
+    await commentsApi.create("r1", "twist", undefined, true);
+    await commentsApi.create("r1", "plain");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ body: "twist", hasSpoilers: true });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ body: "plain" });
+  });
+
   it("creates a comment with a JSON body, and a reply with its parent", async () => {
     respond(201, { data: { id: "n1" } });
 

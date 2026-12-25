@@ -7,9 +7,10 @@ import { decodeCursor, parsePageSize } from "@/lib/pagination";
 import { getReviewById } from "@/server/queries/reviews";
 import { getCommentContext, getTopLevelComments } from "@/server/queries/comments";
 import { prisma } from "@/lib/prisma";
-import { parseCommentBody, resolveParent, toApiComment } from "@/lib/comments";
+import { parseCommentBody, parseSpoilerFlag, resolveParent, toApiComment } from "@/lib/comments";
 import { enqueueJob } from "@/server/jobs/queue";
 import { getHiddenUserIds, isBlockedEitherWay } from "@/server/queries/safety";
+import { guardContent, withRelease } from "@/server/queries/content-guard";
 
 export const runtime = "nodejs";
 
@@ -83,10 +84,14 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const input = (payload && typeof payload === "object" ? payload : {}) as {
     body?: unknown;
     parentId?: unknown;
+    hasSpoilers?: unknown;
   };
 
   const text = parseCommentBody(input.body);
   if (!text.ok) return NextResponse.json({ error: text.error }, { status: 422 });
+
+  const spoiler = parseSpoilerFlag(input.hasSpoilers);
+  if (!spoiler.ok) return NextResponse.json({ error: spoiler.error }, { status: 422 });
 
   if (input.parentId !== undefined && typeof input.parentId !== "string") {
     return NextResponse.json({ error: "parentId must be a string." }, { status: 422 });
@@ -107,12 +112,22 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
   }
 
-  const comment = await prisma.comment.create({
-    data: { userId: user.id, reviewId, body: text.body, parentId: parent.parentId },
+  // Anti-spam: link limits, new-account links, repeats. Refused text is never saved or announced.
+  const verdict = await guardContent({ userId: user.id, kind: "comment", text: text.body });
+  if (!verdict.ok) return NextResponse.json({ error: verdict.message }, { status: 422 });
+
+  const comment = await withRelease(verdict, () => prisma.comment.create({
+    data: {
+      userId: user.id,
+      reviewId,
+      body: text.body,
+      hasSpoilers: spoiler.value,
+      parentId: parent.parentId,
+    },
     include: {
       user: { select: { username: true, displayName: true, name: true, avatarUrl: true, image: true } },
     },
-  });
+  }));
 
   // Who hears about it: a top-level comment tells the review author; a reply tells the
   // author of the comment replied to (not the review author: that is a conversation

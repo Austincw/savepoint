@@ -4,6 +4,7 @@ import {
   COLLAPSE_SCORE,
   applyVote,
   parseCommentBody,
+  parseSpoilerFlag,
   presentComment,
   resolveParent,
   shouldNotifyUpvote,
@@ -197,8 +198,22 @@ describe("toApiComment", () => {
       myVote: 1,
       isMine: false,
       replyCount: 2,
+      hasSpoilers: false,
       author: { username: "alice", displayName: "Alice A", avatarUrl: "https://example.com/a.png" },
     });
+  });
+
+  it("reports the spoiler tag of a live comment", () => {
+    expect(toApiComment({ ...row, hasSpoilers: true }).hasSpoilers).toBe(true);
+    expect(toApiComment({ ...row, hasSpoilers: false }).hasSpoilers).toBe(false);
+  });
+
+  it("treats a missing spoiler field (older rows) as untagged", () => {
+    expect(toApiComment(row).hasSpoilers).toBe(false);
+  });
+
+  it("never reports a deleted comment as a spoiler (nothing is shown for it anyway)", () => {
+    expect(toApiComment({ ...row, hasSpoilers: true, deletedAt: new Date() }).hasSpoilers).toBe(false);
   });
 
   it("marks the viewer's own comments (and only those) as isMine", () => {
@@ -260,5 +275,18 @@ describe("toApiComment", () => {
     });
 
     expect(mapped.replies?.[0]).toMatchObject({ id: "c2", body: "reply" });
+  });
+});
+
+describe("parseSpoilerFlag", () => {
+  it("defaults to not a spoiler when the field is left out", () => {
+    expect(parseSpoilerFlag(undefined)).toEqual({ ok: true, value: false });
+  });
+  it("accepts true and false", () => {
+    expect(parseSpoilerFlag(true)).toEqual({ ok: true, value: true });
+    expect(parseSpoilerFlag(false)).toEqual({ ok: true, value: false });
+  });
+  it.each([["true"], [1], [0], [null], [{}], [[]]])("rejects %j (only real booleans)", (value) => {
+    expect(parseSpoilerFlag(value)).toEqual({ ok: false, error: "hasSpoilers must be true or false." });
   });
 });

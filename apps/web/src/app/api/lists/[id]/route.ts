@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getListById } from "@/server/queries/lists";
 import { invalidateUser } from "@/lib/cache";
 import { invalidateAuthorFeeds } from "@/server/queries/feed";
+import { guardListUpdate, withRelease } from "@/server/queries/content-guard";
 import { z } from "zod";
 import type { ListType } from "@/lib/db";
 
@@ -48,7 +49,10 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
 
   const { id } = await context.params;
 
-  const list = await prisma.gameList.findUnique({ where: { id }, select: { userId: true } });
+  const list = await prisma.gameList.findUnique({
+    where: { id },
+    select: { userId: true, title: true, description: true, isPublic: true },
+  });
   if (!list || list.userId !== user.id) return NextResponse.json({ error: "List not found." }, { status: 404 });
 
   let body: unknown;
@@ -57,10 +61,22 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
   const parsed = updateSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Invalid input." }, { status: 422 });
 
-  await prisma.gameList.update({
-    where: { id },
-    data: { ...parsed.data, type: parsed.data.type as ListType | undefined, updatedAt: new Date() },
-  });
+  // Anti-spam: check the list as it will be after this edit
+  const verdict = await guardListUpdate(user.id, list, parsed.data);
+  if (!verdict.ok) return NextResponse.json({ error: verdict.message }, { status: 422 });
+
+  // Write only if the list is still as it was when it was checked (two edits at once
+  // must not both pass the check against the same old text)
+  const written = await withRelease(verdict, () =>
+    prisma.gameList.updateMany({
+      where: { id, userId: user.id, title: list.title, description: list.description, isPublic: list.isPublic },
+      data: { ...parsed.data, type: parsed.data.type as ListType | undefined, updatedAt: new Date() },
+    })
+  );
+  if (written.count === 0) {
+    await verdict.release();
+    return NextResponse.json({ error: "This list was changed somewhere else. Please reload and try again." }, { status: 409 });
+  }
 
   if (parsed.data.isPublic === false) await invalidateAuthorFeeds(user.id);
   if (user.username) invalidateUser(user.username);

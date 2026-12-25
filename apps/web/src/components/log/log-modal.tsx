@@ -157,9 +157,8 @@ export function LogModal({ game, existingLog, existingReview, trigger }: LogModa
           isPrivate,
         });
         if (!reviewResult.success) {
-          // Log saved but review failed — still show partial success
-          toast.warning("Log saved, but review could not be posted.");
-          setOpen(false);
+          // Log saved but review failed. Say why, and keep the window open so the text can be fixed
+          toast.warning(`Log saved, but the review wasn't posted. ${reviewResult.error ?? ""}`.trim());
           router.refresh();
           return;
         }

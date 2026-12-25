@@ -4,6 +4,7 @@ import { withRateLimit } from "@/lib/ratelimit";
 import { saveReview } from "@/server/reviews/save-review";
 import { recordActivity, invalidateAuthorFeeds } from "@/server/queries/feed";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
+import { guardReview, withRelease } from "@/server/queries/content-guard";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -21,7 +22,8 @@ export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const limited = await withRateLimit(req, "writes", user.id);
+  const limited =
+    (await withRateLimit(req, "writes", user.id)) ?? (await withRateLimit(req, "creates", user.id));
   if (limited) return limited;
 
   let body: unknown;
@@ -34,7 +36,13 @@ export async function POST(req: NextRequest) {
   const userId = user.id;
 
   try {
-    const review = await saveReview({ userId, gameId, body: reviewBody, hasSpoilers, isPrivate });
+    // Anti-spam: refused text is never saved or announced
+    const verdict = await guardReview({ userId, gameId, body: reviewBody, isPrivate });
+    if (!verdict.ok) return NextResponse.json({ error: verdict.message }, { status: 422 });
+
+    const review = await withRelease(verdict, () =>
+      saveReview({ userId, gameId, body: reviewBody, hasSpoilers, isPrivate })
+    );
 
     if (isPrivate) {
       await invalidateAuthorFeeds(userId);

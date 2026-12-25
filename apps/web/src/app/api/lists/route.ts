@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getPublicLists, getUserLists } from "@/server/queries/lists";
 import { recordActivity } from "@/server/queries/feed";
 import { invalidateUser } from "@/lib/cache";
+import { guardList, withRelease } from "@/server/queries/content-guard";
 import { z } from "zod";
 import type { ListType } from "@/lib/db";
 import { parsePageSize } from "@/lib/pagination";
@@ -56,7 +57,8 @@ export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const limited = await withRateLimit(req, "writes", user.id);
+  const limited =
+    (await withRateLimit(req, "writes", user.id)) ?? (await withRateLimit(req, "creates", user.id));
   if (limited) return limited;
 
   let body: unknown;
@@ -67,16 +69,22 @@ export async function POST(req: NextRequest) {
 
   const { title, description, type, isPublic, isRanked } = parsed.data;
   try {
-    const list = await prisma.gameList.create({
-      data: {
-        userId: user.id,
-        title,
-        description: description ?? null,
-        type: type as ListType,
-        isPublic,
-        isRanked,
-      },
-    });
+    // Anti-spam: refused text is never saved or announced
+    const verdict = await guardList({ userId: user.id, title, description, isPublic });
+    if (!verdict.ok) return NextResponse.json({ error: verdict.message }, { status: 422 });
+
+    const list = await withRelease(verdict, () =>
+      prisma.gameList.create({
+        data: {
+          userId: user.id,
+          title,
+          description: description ?? null,
+          type: type as ListType,
+          isPublic,
+          isRanked,
+        },
+      })
+    );
 
     if (isPublic) {
       await recordActivity({ userId: user.id, type: "CREATE_LIST", listId: list.id, metadata: { title } });

@@ -10,6 +10,8 @@ import { invalidateUser } from "@/lib/cache";
 import { invalidateAuthorFeeds } from "@/server/queries/feed";
 import type { ActionResult } from "./log-game";
 import type { ListType } from "@/lib/db";
+import { guardAction } from "@/lib/action-guard";
+import { guardList, guardListUpdate, withRelease } from "@/server/queries/content-guard";
 
 // ============================================================
 // Game List Server Actions
@@ -25,6 +27,16 @@ const listSchema = z.object({
 
 export type CreateListInput = z.infer<typeof listSchema>;
 
+// For edits: only the fields that were sent. (listSchema.partial() would fill in the
+// defaults, so editing a title would also make a private list public.)
+const listUpdateSchema = z.object({
+  title: listSchema.shape.title.optional(),
+  description: listSchema.shape.description,
+  type: z.enum(["CUSTOM", "WISHLIST", "BACKLOG", "FAVORITES"]).optional(),
+  isPublic: z.boolean().optional(),
+  isRanked: z.boolean().optional(),
+});
+
 // Create a new list
 export async function createList(
   input: CreateListInput
@@ -32,22 +44,31 @@ export async function createList(
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
 
+  const tooFast = await guardAction(session.user.id, "create");
+  if (tooFast) return tooFast;
+
   const parsed = listSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Invalid input." };
 
   const { title, description, type, isPublic, isRanked } = parsed.data;
 
   try {
-    const list = await prisma.gameList.create({
-      data: {
-        userId: session.user.id,
-        title,
-        description: description ?? null,
-        type: type as ListType,
-        isPublic,
-        isRanked,
-      },
-    });
+    // Anti-spam: refused text is never saved or announced
+    const verdict = await guardList({ userId: session.user.id, title, description, isPublic });
+    if (!verdict.ok) return { success: false, error: verdict.message };
+
+    const list = await withRelease(verdict, () =>
+      prisma.gameList.create({
+        data: {
+          userId: session.user.id,
+          title,
+          description: description ?? null,
+          type: type as ListType,
+          isPublic,
+          isRanked,
+        },
+      })
+    );
 
     if (isPublic) {
       await recordActivity({
@@ -75,27 +96,48 @@ export async function updateList(
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
 
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
+
   const list = await prisma.gameList.findUnique({
     where: { id: listId },
-    select: { userId: true },
+    select: { userId: true, title: true, description: true, isPublic: true },
   });
 
   if (!list || list.userId !== session.user.id) {
     return { success: false, error: "List not found." };
   }
 
-  const parsed = listSchema.partial().safeParse(input);
+  const parsed = listUpdateSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Invalid input." };
 
   try {
-    await prisma.gameList.update({
-      where: { id: listId },
-      data: {
-        ...parsed.data,
-        type: parsed.data.type as ListType | undefined,
-        updatedAt: new Date(),
-      },
-    });
+    // Anti-spam: check the list as it will be after this edit
+    const verdict = await guardListUpdate(session.user.id, list, parsed.data);
+    if (!verdict.ok) return { success: false, error: verdict.message };
+
+    // Write only if the list is still as it was when it was checked (two edits at once
+    // must not both pass the check against the same old text)
+    const written = await withRelease(verdict, () =>
+      prisma.gameList.updateMany({
+        where: {
+          id: listId,
+          userId: session.user.id,
+          title: list.title,
+          description: list.description,
+          isPublic: list.isPublic,
+        },
+        data: {
+          ...parsed.data,
+          type: parsed.data.type as ListType | undefined,
+          updatedAt: new Date(),
+        },
+      })
+    );
+    if (written.count === 0) {
+      await verdict.release();
+      return { success: false, error: "This list was changed somewhere else. Please reload and try again." };
+    }
 
     if (parsed.data.isPublic === false) await invalidateAuthorFeeds(session.user.id);
     if (session.user.username) invalidateUser(session.user.username);
@@ -110,6 +152,9 @@ export async function updateList(
 export async function deleteList(listId: string): Promise<ActionResult> {
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
+
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
 
   const list = await prisma.gameList.findUnique({
     where: { id: listId },
@@ -139,6 +184,9 @@ export async function addGameToList(
 ): Promise<ActionResult<{ entryId: string }>> {
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
+
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
 
   // Validate and sanitize the optional note field
   const safeNote = note ? note.trim().slice(0, 500) : null;
@@ -192,6 +240,9 @@ export async function removeGameFromList(
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
 
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
+
   const list = await prisma.gameList.findUnique({
     where: { id: listId },
     select: { userId: true },
@@ -217,6 +268,9 @@ export async function toggleListLike(
 ): Promise<ActionResult<{ liked: boolean }>> {
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
+
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
 
   const userId = session.user.id;
 
@@ -283,6 +337,9 @@ export async function reorderListEntries(
 ): Promise<ActionResult> {
   const session = await auth();
   if (!session?.user?.id) return { success: false, error: "You must be signed in." };
+
+  const tooFast = await guardAction(session.user.id);
+  if (tooFast) return tooFast;
 
   const list = await prisma.gameList.findUnique({
     where: { id: listId },
