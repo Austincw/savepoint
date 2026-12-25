@@ -21,7 +21,7 @@ Order: tests first for each pure piece, then wiring. Each task ends with tsc, es
 - [x] **A9 (S)** Schema: `Comment.hasSpoilers Boolean @default(false)` + migration; apply to DEV only
 - [x] **A10 (M)** Accept `hasSpoilers` on create/reply (validated boolean), return it in `ApiComment` (comments have no shared type in `@savepoint/types`); tests
 - [x] **A11 (M)** UI: "Contains spoilers" checkbox on comment and reply boxes; spoiler comments show "Spoiler: click to reveal" (author sees it hidden too); keyboard accessible
-- [ ] **Checkpoint B**: browser click-through on dev (rate limit message, link refusal, repeat refusal, spoiler reveal)
+- [x] **Checkpoint B**: browser click-through on dev (rate limit message, link refusal, repeat refusal, spoiler reveal)
 
 ## Phase 5: Gate
 - [ ] **A12 (M)** Real-database run (repeat detection, new-account rule), security gate (`docs/security-gate-anti-spam.md`), docs for the settings (`docs/anti-spam-settings.md`: every variable, default, effect)
