@@ -1,6 +1,6 @@
 # Spec: mentions — V1
 
-Status: DRAFT (awaiting owner review). Module of `spec/capability-map.md`.
+Status: APPROVED 2026-12-14 (owner took the recommended answers; changes since the draft are in "Decisions" below). Module of `spec/capability-map.md`.
 Depends on: review-comments, notification-settings (Mentions switch), safety (blocks and mutes).
 
 ## Objective
@@ -21,14 +21,21 @@ they were mentioned, so people can bring each other into a conversation.
 11. **Deleting** a comment or review removes its mentions; the links disappear with the text.
 12. **Replies:** the "@username" the reply box already pre-fills counts as a mention, so it is a link, but by rule 7 it gives the person one notification (the reply one), not two.
 
+## Decisions (owner, 2026-12-14 and 2026-12-25)
+- Type-ahead suggestions: yes, built last so the core can ship without it.
+- Cap of 5 people per post, and it is adjustable like the anti-spam numbers (`SPAM_MENTIONS_PER_POST`, default 5).
+- Anyone can be mentioned unless they blocked you (or you blocked them); they can mute you or turn the Mentions switch off.
+- Usernames cannot be changed today but the owner may allow it later. So each mention stores the person's id AND the handle as typed. Display always links to the person's CURRENT username (and shows it), so old mentions follow a rename and never point at whoever takes the old name.
+- Onboarding gets a clear "your username can't be changed for now" line next to the button.
+
 ## Data model (new, RLS enabled, deny by default)
-- `CommentMention { commentId, mentionedUserId, createdAt }`, `@@id([commentId, mentionedUserId])`, `@@index([mentionedUserId, createdAt])`, cascade from the comment and from the user
-- `ReviewMention { reviewId, mentionedUserId, createdAt }`, same shape
+- `CommentMention { commentId, mentionedUserId, handle, createdAt }`, `@@id([commentId, mentionedUserId])`, `@@index([mentionedUserId, createdAt])`, cascade from the comment and from the user
+- `ReviewMention { reviewId, mentionedUserId, handle, createdAt }`, same shape
 - Two tables rather than one polymorphic table so the database itself cleans up when a comment, review or user is deleted
 
 ## API
 - No new routes. Existing create-comment and save-review routes extract, check and save mentions after the post is saved, and queue the notifications; failures never fail the post.
-- `ApiComment` gains `mentions: string[]` (the usernames recognised in that comment); review data gains the same, so the page knows which `@names` to link. This is additive; existing clients keep working.
+- `ApiComment` gains `mentions: { handle, username }[]` (what was typed, and the person's current username); review data gains the same, so the page knows which `@names` to link. This is additive; existing clients keep working.
 - Pure rules in `lib/mentions.ts` (`extractMentions`, `splitMentions`); one query helper in `server/queries/safety.ts` to find which of a set of people are blocked either way with the poster (a single database call, not one per name).
 
 ## UI
