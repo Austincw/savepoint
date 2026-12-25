@@ -14,8 +14,8 @@ Each task ends with tsc, eslint and the tests green. Dev database only until the
 - [ ] **Checkpoint A**: all green; owner glance at the notification wording
 
 ## Phase 3: Reviews
-- [ ] **M6 (M)** Review save (website action and `/api/reviews`): after `saveReview`, sync mentions: add new ones, remove ones no longer in the text, notify ONLY newly added people ("mentioned you in a review of {game}", links to the review); making a review private removes its mentions and notifies nobody; unchanged edits notify nobody; tests for create, edit adding, edit removing, edit unchanged, private, blocked
-- [ ] **M7 (S)** Review data (review page, game page, profile and list queries) includes `mentions`; the review-card and review page pass them down; tests on the mapping
+- [x] **M6 (M)** Review save (website action and `/api/reviews`): after `saveReview`, sync mentions: add new ones, remove ones no longer in the text, notify ONLY newly added people ("mentioned you in a review of {game}", links to the review); making a review private removes its mentions and notifies nobody; unchanged edits notify nobody; tests for create, edit adding, edit removing, edit unchanged, private, blocked
+- [x] **M7 (S)** Review data (review page, game page, profile and list queries) includes `mentions`; the review-card and review page pass them down; tests on the mapping
 
 ## Phase 4: Screens
 - [ ] **M8 (M)** `MentionText` component (renders `splitMentions` pieces: plain text stays text, recognised names are links to `/users/<current username>`; never HTML); used in `comment-item`, `review-card` (full and clamped) and the review page; keeps whitespace and line breaks; component tests for rendering and escaping (`<script>` text stays text)

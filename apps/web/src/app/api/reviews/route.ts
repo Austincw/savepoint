@@ -5,6 +5,7 @@ import { saveReview } from "@/server/reviews/save-review";
 import { recordActivity, invalidateAuthorFeeds } from "@/server/queries/feed";
 import { invalidateUser, invalidateGame } from "@/lib/cache";
 import { guardReview, withRelease } from "@/server/queries/content-guard";
+import { syncReviewMentions } from "@/server/mentions/review-mentions";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -43,6 +44,8 @@ export async function POST(req: NextRequest) {
     const review = await withRelease(verdict, () =>
       saveReview({ userId, gameId, body: reviewBody, hasSpoilers, isPrivate })
     );
+    // @mentions follow the text (never fails the review)
+    await syncReviewMentions({ reviewId: review.id, authorId: userId, gameId, text: reviewBody, isPrivate });
 
     if (isPrivate) {
       await invalidateAuthorFeeds(userId);

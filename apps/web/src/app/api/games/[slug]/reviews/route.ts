@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { withRateLimit } from "@/lib/ratelimit";
 import { getSessionUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
+import { MENTIONS_SELECT, toMentionList } from "@/lib/mentions";
 import { parsePageSize } from "@/lib/pagination";
 
 export const runtime = "nodejs";
@@ -40,6 +41,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
     select: {
       id: true, body: true, rating: true, hasSpoilers: true, publishedAt: true, updatedAt: true,
       _count: { select: { likes: true } },
+      ...MENTIONS_SELECT,
       user: {
         select: { id: true, username: true, displayName: true, name: true, avatarUrl: true, image: true },
       },
@@ -57,8 +59,9 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 
   const hasMore = reviews.length > limit;
-  const items = (hasMore ? reviews.slice(0, limit) : reviews).map((r) => ({
+  const items = (hasMore ? reviews.slice(0, limit) : reviews).map(({ mentions, ...r }) => ({
     ...r,
+    mentions: toMentionList(mentions),
     likedByViewer: likedIds.has(r.id),
   }));
   const nextCursor = hasMore

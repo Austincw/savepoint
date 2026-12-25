@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import { MENTIONS_SELECT } from "@/lib/mentions";
 
 // A single review with everything the review page needs. Callers must check
 // canViewReview() before showing it: this returns private and deleted reviews too.
@@ -27,6 +28,7 @@ export const getReviewById = cache(async (id: string) => {
       },
       game: { select: { id: true, slug: true, title: true, coverUrl: true } },
       _count: { select: { likes: true, comments: true } },
+      ...MENTIONS_SELECT,
     },
   });
 });

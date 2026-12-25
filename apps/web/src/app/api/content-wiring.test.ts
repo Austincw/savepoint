@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   guardList: vi.fn(),
   guardListUpdate: vi.fn(),
   release: vi.fn(),
+  syncMentions: vi.fn(),
   saveReview: vi.fn(),
   listCreate: vi.fn(),
   listFind: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock("@/server/queries/content-guard", () => ({
     }
   },
 }));
+vi.mock("@/server/mentions/review-mentions", () => ({ syncReviewMentions: mocks.syncMentions }));
 vi.mock("@/lib/prisma", () => ({
   prisma: { gameList: { create: mocks.listCreate, findUnique: mocks.listFind, updateMany: mocks.listUpdate } },
 }));
@@ -66,6 +68,21 @@ describe("POST /api/reviews", () => {
     expect(res.status).toBe(422);
     expect((await res.json()).error).toBe(refusal.message);
     expect(mocks.saveReview).not.toHaveBeenCalled();
+  });
+
+  it("keeps the review's mentions in step with its text after saving, and not when refused", async () => {
+    await postReview(req(body));
+    expect(mocks.syncMentions).toHaveBeenCalledWith({
+      reviewId: "r1",
+      authorId: "u1",
+      gameId: body.gameId,
+      text: "A great game.",
+      isPrivate: false,
+    });
+    mocks.syncMentions.mockClear();
+    mocks.guardReview.mockResolvedValue(refusal);
+    await postReview(req(body));
+    expect(mocks.syncMentions).not.toHaveBeenCalled();
   });
 
   it("keeps the reservation when saved, frees it when saving fails", async () => {

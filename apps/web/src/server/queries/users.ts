@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { MENTIONS_SELECT } from "@/lib/mentions";
 import { cache } from "react";
 import type { CompletionStatus } from "@/lib/db";
 
@@ -212,6 +213,7 @@ export async function getUserReviews(
       hasSpoilers: true,
       publishedAt: true,
       _count: { select: { likes: true, comments: true } },
+      ...MENTIONS_SELECT,
       game: {
         select: { id: true, slug: true, title: true, coverUrl: true },
       },

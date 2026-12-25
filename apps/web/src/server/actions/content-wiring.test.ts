@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   guardList: vi.fn(),
   guardListUpdate: vi.fn(),
   release: vi.fn(),
+  syncMentions: vi.fn(),
   saveReview: vi.fn(),
   listCreate: vi.fn(),
   listFind: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("@/server/queries/content-guard", () => ({
     }
   },
 }));
+vi.mock("@/server/mentions/review-mentions", () => ({ syncReviewMentions: mocks.syncMentions }));
 vi.mock("@/lib/prisma", () => ({
   prisma: { gameList: { create: mocks.listCreate, findUnique: mocks.listFind, updateMany: mocks.listUpdate } },
 }));
@@ -66,6 +68,27 @@ describe("createReview", () => {
     await createReview({ ...review, isPrivate: true });
     expect(mocks.guardReview).toHaveBeenCalledWith({ userId: "u1", gameId: review.gameId, body: "A great game.", isPrivate: true });
     expect(mocks.release).not.toHaveBeenCalled();
+  });
+
+  it("keeps the review's mentions in step with its text after saving", async () => {
+    await createReview({ ...review, isPrivate: true });
+    expect(mocks.syncMentions).toHaveBeenCalledWith({
+      reviewId: "r1",
+      authorId: "u1",
+      gameId: review.gameId,
+      text: "A great game.",
+      isPrivate: true,
+    });
+  });
+
+  it("does not touch mentions for a refused or failed review", async () => {
+    mocks.guardReview.mockResolvedValue(refusal);
+    await createReview(review);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.guardReview.mockResolvedValue({ ok: true, release: mocks.release });
+    mocks.saveReview.mockRejectedValue(new Error("db down"));
+    await createReview(review);
+    expect(mocks.syncMentions).not.toHaveBeenCalled();
   });
 
   it("frees the reservation if saving the review fails", async () => {

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { MENTIONS_SELECT } from "@/lib/mentions";
 import { compareTrending, RECENT_WINDOW_DAYS } from "@/lib/trending-rank";
 import { cache } from "react";
 
@@ -105,6 +106,7 @@ export async function getGameReviews(
         },
       },
       _count: { select: { likes: true, comments: true } },
+      ...MENTIONS_SELECT,
     },
   });
 }

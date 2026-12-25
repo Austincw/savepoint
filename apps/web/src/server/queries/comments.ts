@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { buildPaginatedResult, decodeCursor } from "@/lib/pagination";
 import { toApiComment, visibleTopLevel, type ApiComment } from "@/lib/comments";
+import { MENTIONS_SELECT } from "@/lib/mentions";
 
 // Reads for review comments. Every caller must already have checked
 // canViewReview(): nothing here looks at review privacy.
@@ -16,9 +17,7 @@ const AUTHOR_SELECT = {
 const PREVIEW_REPLIES = 3;
 
 // Recognised @names ride along with every comment read (no extra round trips)
-const MENTIONS = {
-  mentions: { select: { handle: true, mentionedUser: { select: { username: true } } } },
-} as const;
+const MENTIONS = MENTIONS_SELECT;
 
 interface ReadOptions {
   limit: number;

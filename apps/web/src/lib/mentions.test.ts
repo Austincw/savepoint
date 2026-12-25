@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractHandles, splitMentions } from "./mentions";
+import { MENTIONS_SELECT, extractHandles, splitMentions, toMentionList } from "./mentions";
 
 describe("extractHandles", () => {
   it.each([
@@ -110,5 +110,23 @@ describe("splitMentions", () => {
   it("does not link email-like or URL-like text", () => {
     const parts = splitMentions("a@alice.com and https://x.com/@alice", [alice]);
     expect(parts).toEqual([{ type: "text", text: "a@alice.com and https://x.com/@alice" }]);
+  });
+});
+
+describe("toMentionList", () => {
+  const row = (handle: string, username: string | null) => ({ handle, mentionedUser: { username } });
+
+  it("gives the handle as typed and the person's current username", () => {
+    expect(toMentionList([row("alice", "alice_new")])).toEqual([{ handle: "alice", username: "alice_new" }]);
+  });
+  it("leaves out people without a username, and copes with no rows", () => {
+    expect(toMentionList([row("ghost", null)])).toEqual([]);
+    expect(toMentionList(undefined)).toEqual([]);
+  });
+  it("never carries the person's id", () => {
+    expect(JSON.stringify(toMentionList([row("bob", "bob")]))).not.toContain("mentionedUserId");
+  });
+  it("asks the database for just the handle and the username", () => {
+    expect(MENTIONS_SELECT).toEqual({ mentions: { select: { handle: true, mentionedUser: { select: { username: true } } } } });
   });
 });

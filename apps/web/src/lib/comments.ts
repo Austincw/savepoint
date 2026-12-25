@@ -1,3 +1,5 @@
+import { type MentionRow, toMentionList } from "./mentions";
+
 // Pure rules for review comments. No database, no framework: every route and the UI
 // go through these so the rules are tested in one place.
 
@@ -135,7 +137,7 @@ export interface CommentWithRelations extends CommentRow {
   _count?: { replies: number }; // live (non-deleted) replies
   replies?: CommentWithRelations[];
   // Who was mentioned: the handle as typed, and that person's username now
-  mentions?: { handle: string; mentionedUser: { username: string | null } }[];
+  mentions?: MentionRow[];
 }
 
 export interface ApiComment {
@@ -172,11 +174,7 @@ export function toApiComment(row: CommentWithRelations, viewerId?: string | null
     isMine: !shown.isDeleted && !!viewerId && row.userId === viewerId,
     replyCount: row._count?.replies ?? 0,
     hasSpoilers: !shown.isDeleted && row.hasSpoilers === true,
-    mentions: shown.isDeleted
-      ? []
-      : (row.mentions ?? []).flatMap((m) =>
-          m.mentionedUser.username ? [{ handle: m.handle, username: m.mentionedUser.username }] : []
-        ),
+    mentions: shown.isDeleted ? [] : toMentionList(row.mentions),
     // A deleted comment shows no author, so "[deleted]" really is anonymous
     author: shown.isDeleted
       ? null

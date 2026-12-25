@@ -29,6 +29,24 @@ export interface RecognisedMention {
   username: string;
 }
 
+/** What the database returns for a post's mentions (see MENTIONS_SELECT). */
+export interface MentionRow {
+  handle: string;
+  mentionedUser: { username: string | null };
+}
+
+/** Add to a comment or review query to load its mentions in the same round trip. */
+export const MENTIONS_SELECT = {
+  mentions: { select: { handle: true, mentionedUser: { select: { username: true } } } },
+} as const;
+
+/** Database rows to the shape the UI and API use. People without a username are left out. */
+export function toMentionList(rows?: readonly MentionRow[]): RecognisedMention[] {
+  return (rows ?? []).flatMap((m) =>
+    m.mentionedUser.username ? [{ handle: m.handle, username: m.mentionedUser.username }] : []
+  );
+}
+
 export type TextPiece = { type: "text"; text: string } | { type: "mention"; text: string; username: string };
 
 /**

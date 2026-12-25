@@ -12,6 +12,7 @@ import { invalidateUser, invalidateGame } from "@/lib/cache";
 import type { ActionResult } from "./log-game";
 import { guardAction } from "@/lib/action-guard";
 import { guardReview, withRelease } from "@/server/queries/content-guard";
+import { syncReviewMentions } from "@/server/mentions/review-mentions";
 
 const reviewSchema = z.object({
   gameId: z.string().cuid(),
@@ -49,6 +50,8 @@ export async function createReview(
 
     // One review per user per game; its rating comes from the game log
     const review = await withRelease(verdict, () => saveReview({ userId, gameId, body, hasSpoilers, isPrivate }));
+    // @mentions follow the text (never fails the review)
+    await syncReviewMentions({ reviewId: review.id, authorId: userId, gameId, text: body, isPrivate });
 
     // Record activity (only for public reviews)
     if (isPrivate) {

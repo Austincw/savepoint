@@ -6,6 +6,7 @@ import Link from "next/link";
 import { MessageCircleIcon } from "lucide-react";
 import { commentsEnabled } from "@/lib/feature-flags";
 import { StarRatingDisplay } from "@/components/rating/star-rating-display";
+import type { MentionRow } from "@/lib/mentions";
 import { LikeButton } from "./like-button";
 
 export interface ReviewCardUser {
@@ -25,6 +26,8 @@ export interface ReviewCardData {
   publishedAt: Date | string | null;
   user: ReviewCardUser;
   _count: { likes: number; comments: number };
+  // Recognised @names in the body (as loaded with MENTIONS_SELECT)
+  mentions?: MentionRow[];
   // Optional: supplied on game detail page to show which game a review is for
   game?: {
     id: string;

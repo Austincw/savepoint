@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { withRateLimit } from "@/lib/ratelimit";
 import { getUserByUsername } from "@/server/queries/users";
 import { prisma } from "@/lib/prisma";
+import { MENTIONS_SELECT, toMentionList } from "@/lib/mentions";
 import { getSessionUser } from "@/lib/session";
 import { parsePageSize } from "@/lib/pagination";
 
@@ -47,6 +48,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       publishedAt: true,
       updatedAt: true,
       _count: { select: { likes: true } },
+      ...MENTIONS_SELECT,
       game: { select: { id: true, slug: true, title: true, coverUrl: true } },
     },
   });
@@ -57,5 +59,8 @@ export async function GET(req: NextRequest, context: RouteContext) {
     ? Buffer.from(items[items.length - 1].publishedAt.toISOString()).toString("base64url")
     : null;
 
-  return NextResponse.json({ items, nextCursor });
+  return NextResponse.json({
+    items: items.map(({ mentions, ...review }) => ({ ...review, mentions: toMentionList(mentions) })),
+    nextCursor,
+  });
 }
