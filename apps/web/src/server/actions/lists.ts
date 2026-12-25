@@ -11,7 +11,7 @@ import { invalidateAuthorFeeds } from "@/server/queries/feed";
 import type { ActionResult } from "./log-game";
 import type { ListType } from "@/lib/db";
 import { guardAction } from "@/lib/action-guard";
-import { guardList, guardListUpdate, rememberList, rememberListUpdate } from "@/server/queries/content-guard";
+import { guardList, guardListUpdate, withRelease } from "@/server/queries/content-guard";
 
 // ============================================================
 // Game List Server Actions
@@ -57,17 +57,18 @@ export async function createList(
     const verdict = await guardList({ userId: session.user.id, title, description, isPublic });
     if (!verdict.ok) return { success: false, error: verdict.message };
 
-    const list = await prisma.gameList.create({
-      data: {
-        userId: session.user.id,
-        title,
-        description: description ?? null,
-        type: type as ListType,
-        isPublic,
-        isRanked,
-      },
-    });
-    await rememberList({ userId: session.user.id, title, description, isPublic });
+    const list = await withRelease(verdict, () =>
+      prisma.gameList.create({
+        data: {
+          userId: session.user.id,
+          title,
+          description: description ?? null,
+          type: type as ListType,
+          isPublic,
+          isRanked,
+        },
+      })
+    );
 
     if (isPublic) {
       await recordActivity({
@@ -115,16 +116,29 @@ export async function updateList(
     const verdict = await guardListUpdate(session.user.id, list, parsed.data);
     if (!verdict.ok) return { success: false, error: verdict.message };
 
-    await prisma.gameList.update({
-      where: { id: listId },
-      data: {
-        ...parsed.data,
-        type: parsed.data.type as ListType | undefined,
-        updatedAt: new Date(),
-      },
-    });
+    // Write only if the list is still as it was when it was checked (two edits at once
+    // must not both pass the check against the same old text)
+    const written = await withRelease(verdict, () =>
+      prisma.gameList.updateMany({
+        where: {
+          id: listId,
+          userId: session.user.id,
+          title: list.title,
+          description: list.description,
+          isPublic: list.isPublic,
+        },
+        data: {
+          ...parsed.data,
+          type: parsed.data.type as ListType | undefined,
+          updatedAt: new Date(),
+        },
+      })
+    );
+    if (written.count === 0) {
+      await verdict.release();
+      return { success: false, error: "This list was changed somewhere else. Please reload and try again." };
+    }
 
-    await rememberListUpdate(session.user.id, list, parsed.data);
     if (parsed.data.isPublic === false) await invalidateAuthorFeeds(session.user.id);
     if (session.user.username) invalidateUser(session.user.username);
     return { success: true, data: undefined };

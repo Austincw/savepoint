@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   commentCreate: vi.fn(),
   enqueueJob: vi.fn(),
   guardContent: vi.fn(),
-  rememberContent: vi.fn(),
+  release: vi.fn(),
 }));
 
 vi.mock("@/server/queries/safety", () => ({
@@ -26,7 +26,14 @@ vi.mock("@/lib/ratelimit", () => ({ withRateLimit: mocks.withRateLimit }));
 vi.mock("@/lib/prisma", () => ({ prisma: { comment: { create: mocks.commentCreate } } }));
 vi.mock("@/server/queries/content-guard", () => ({
   guardContent: mocks.guardContent,
-  rememberContent: mocks.rememberContent,
+  withRelease: async (v: { release: () => Promise<void> }, save: () => Promise<unknown>) => {
+    try {
+      return await save();
+    } catch (e) {
+      await v.release();
+      throw e;
+    }
+  },
 }));
 vi.mock("@/server/jobs/queue", () => ({ enqueueJob: mocks.enqueueJob }));
 vi.mock("@/lib/feature-flags", () => ({ commentsEnabled: mocks.commentsEnabled }));
@@ -184,7 +191,7 @@ describe("POST /api/reviews/[id]/comments", () => {
     mocks.isBlockedEitherWay.mockResolvedValue(false);
     mocks.commentsEnabled.mockReturnValue(true);
     mocks.withRateLimit.mockResolvedValue(null);
-    mocks.guardContent.mockResolvedValue({ ok: true });
+    mocks.guardContent.mockResolvedValue({ ok: true, release: mocks.release });
     mocks.getSessionUser.mockResolvedValue({ id: "viewer" });
     mocks.getReviewById.mockResolvedValue({
       ...review(),
@@ -238,7 +245,6 @@ describe("POST /api/reviews/[id]/comments", () => {
       expect((await res.json()).error).toMatch(/too many links/);
       expect(mocks.commentCreate).not.toHaveBeenCalled();
       expect(mocks.enqueueJob).not.toHaveBeenCalled();
-      expect(mocks.rememberContent).not.toHaveBeenCalled();
     });
 
     it("checks the signed-in user's text as a comment", async () => {
@@ -246,9 +252,15 @@ describe("POST /api/reviews/[id]/comments", () => {
       expect(mocks.guardContent).toHaveBeenCalledWith({ userId: "viewer", kind: "comment", text: "nice take" });
     });
 
-    it("records the text after saving, so a repeat is caught next time", async () => {
+    it("keeps the reservation when the comment is saved", async () => {
       await post({ body: "nice take" });
-      expect(mocks.rememberContent).toHaveBeenCalledWith({ userId: "viewer", kind: "comment", text: "nice take" });
+      expect(mocks.release).not.toHaveBeenCalled();
+    });
+
+    it("frees the reservation if saving fails, so a retry is not called a repeat", async () => {
+      mocks.commentCreate.mockRejectedValue(new Error("db down"));
+      await expect(post({ body: "nice take" })).rejects.toThrow("db down");
+      expect(mocks.release).toHaveBeenCalledTimes(1);
     });
 
     it("does not run the check for a request that is already refused (blocked, missing review)", async () => {

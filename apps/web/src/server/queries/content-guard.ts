@@ -4,14 +4,20 @@ import { redis } from "@/lib/redis";
 import { type AntiSpamConfig, getAntiSpamConfig } from "@/lib/anti-spam-config";
 import { type ContentCheckResult, type ContentKind, checkContent, repeatKey } from "@/lib/content-check";
 
-// Loads what the pure check needs and runs it. Call `guardContent` before saving a
-// comment, reply, review or list, and `rememberContent` after it was saved (also
-// after an edit that changed the text).
+// Loads what the pure check needs and runs it. Call a guard before saving a comment,
+// review or list, and `release()` it only if the save then fails.
 //
-// Repeat history is a short-lived record of hashed text in Redis, not a look through
-// the database: it survives deleted posts and hard-deleted lists, sees edits, has no
-// "last N posts" blind spot, and the text itself is never stored there. If Redis is
-// down the repeat rule is skipped (the other rules still apply).
+// Repeat detection reserves the text in Redis in one atomic step (SET NX with an expiry)
+// as part of the check, so two identical posts sent at the same moment cannot both pass.
+// Only a hash of the text is stored, never the text. The reservation survives deleted
+// posts and hard-deleted lists, and lasts as long as the repeat window. If Redis is down
+// the repeat rule is skipped (the other rules still apply).
+
+export type GuardOk = { ok: true; release: () => Promise<void> };
+export type GuardRefused = Extract<ContentCheckResult, { ok: false }>;
+export type GuardResult = GuardOk | GuardRefused;
+
+const allowed: GuardOk = { ok: true, release: async () => {} };
 
 export interface GuardInput {
   userId: string;
@@ -27,46 +33,61 @@ export interface GuardInput {
 const repeatRedisKey = (userId: string, kind: ContentKind, text: string) =>
   `spam:repeat:${userId}:${kind}:${createHash("sha256").update(repeatKey(text)).digest("hex").slice(0, 32)}`;
 
-const countsAsRepeatCandidate = (text: string, config: AntiSpamConfig) =>
-  config.repeatWindowHours > 0 && repeatKey(text).length >= config.repeatMinChars;
+function refused(result: ContentCheckResult, kind: ContentKind): GuardRefused {
+  if (result.ok) throw new Error("expected a refusal");
+  // Rule name only, never the text.
+  console.info(`[content-check] refused rule=${result.rule} kind=${kind}`);
+  return result;
+}
 
-export async function guardContent(input: GuardInput): Promise<ContentCheckResult> {
+export async function guardContent(input: GuardInput): Promise<GuardResult> {
   const config = input.config ?? getAntiSpamConfig();
-  if (!config.checksEnabled) return { ok: true };
+  if (!config.checksEnabled) return allowed;
 
   const now = input.now ?? new Date();
   const user = await prisma.user.findUnique({ where: { id: input.userId }, select: { createdAt: true } });
   // An unknown account counts as brand new.
   const accountAgeHours = user ? (now.getTime() - user.createdAt.getTime()) / 3_600_000 : 0;
 
+  const check = (repeatSeen: boolean) =>
+    checkContent({ text: input.text, kind: input.kind, accountAgeHours, repeatSeen }, config);
+
+  // Links first: text refused here is never reserved, so a corrected retry is not a "repeat"
+  const first = check(false);
+  if (!first.ok) return refused(first, input.kind);
+
   const unchangedEdit = input.previousText !== undefined && repeatKey(input.previousText) === repeatKey(input.text);
-  let repeatSeen = false;
-  if (!unchangedEdit && countsAsRepeatCandidate(input.text, config)) {
-    try {
-      repeatSeen = (await redis.exists(repeatRedisKey(input.userId, input.kind, input.text))) > 0;
-    } catch (err) {
-      console.error("[content-check] repeat lookup failed; skipping the repeat rule:", err);
-    }
+  const candidate = config.repeatWindowHours > 0 && repeatKey(input.text).length >= config.repeatMinChars;
+  if (unchangedEdit || !candidate) return allowed;
+
+  const key = repeatRedisKey(input.userId, input.kind, input.text);
+  try {
+    const reserved = await redis.set(key, "1", { nx: true, ex: config.repeatWindowHours * 3600 });
+    if (reserved === null) return refused(check(true), input.kind);
+  } catch (err) {
+    console.error("[content-check] repeat reservation failed; skipping the repeat rule:", err);
+    return allowed;
   }
 
-  const result = checkContent({ text: input.text, kind: input.kind, accountAgeHours, repeatSeen }, config);
-  // Rule name only, never the text.
-  if (!result.ok) console.info(`[content-check] refused rule=${result.rule} kind=${input.kind}`);
-  return result;
+  return {
+    ok: true,
+    release: async () => {
+      try {
+        await redis.del(key);
+      } catch (err) {
+        console.error("[content-check] could not release a repeat reservation:", err);
+      }
+    },
+  };
 }
 
-export async function rememberContent(input: {
-  userId: string;
-  kind: ContentKind;
-  text: string;
-  config?: AntiSpamConfig;
-}): Promise<void> {
-  const config = input.config ?? getAntiSpamConfig();
-  if (!config.checksEnabled || !countsAsRepeatCandidate(input.text, config)) return;
+/** Run the save; if it throws, free the reservation so a retry is not called a repeat. */
+export async function withRelease<T>(verdict: GuardOk, save: () => Promise<T>): Promise<T> {
   try {
-    await redis.set(repeatRedisKey(input.userId, input.kind, input.text), "1", { ex: config.repeatWindowHours * 3600 });
+    return await save();
   } catch (err) {
-    console.error("[content-check] could not record text for repeat detection:", err);
+    await verdict.release();
+    throw err;
   }
 }
 
@@ -77,24 +98,27 @@ export async function rememberContent(input: {
 /** The text of a list that is checked: title, then description. */
 export const listText = (title: string, description?: string | null) => (description ? `${title}\n${description}` : title);
 
-/** One review per person per game: an edit, or a rewrite after deleting, may keep its own text. */
+/**
+ * One review per person per game: an edit, or a rewrite after deleting, may keep its own
+ * text. A review that was private before has no public text to keep, so it is checked fully.
+ */
 export async function guardReview(input: {
   userId: string;
   gameId: string;
   body: string;
   isPrivate: boolean;
-}): Promise<ContentCheckResult> {
-  if (input.isPrivate) return { ok: true };
+}): Promise<GuardResult> {
+  if (input.isPrivate) return allowed;
   const existing = await prisma.review.findUnique({
     where: { userId_gameId: { userId: input.userId, gameId: input.gameId } },
-    select: { body: true },
+    select: { body: true, isPrivate: true },
   });
-  return guardContent({ userId: input.userId, kind: "review", text: input.body, previousText: existing?.body });
-}
-
-export async function rememberReview(input: { userId: string; body: string; isPrivate: boolean }): Promise<void> {
-  if (input.isPrivate) return;
-  await rememberContent({ userId: input.userId, kind: "review", text: input.body });
+  return guardContent({
+    userId: input.userId,
+    kind: "review",
+    text: input.body,
+    previousText: existing && !existing.isPrivate ? existing.body : undefined,
+  });
 }
 
 export async function guardList(input: {
@@ -102,10 +126,10 @@ export async function guardList(input: {
   title: string;
   description?: string | null;
   isPublic: boolean;
-  /** When editing: the list as it was before. */
+  /** When editing: the public list as it was before. */
   previous?: { title: string; description: string | null };
-}): Promise<ContentCheckResult> {
-  if (!input.isPublic) return { ok: true };
+}): Promise<GuardResult> {
+  if (!input.isPublic) return allowed;
   return guardContent({
     userId: input.userId,
     kind: "list",
@@ -114,42 +138,21 @@ export async function guardList(input: {
   });
 }
 
-export async function rememberList(input: {
-  userId: string;
-  title: string;
-  description?: string | null;
-  isPublic: boolean;
-}): Promise<void> {
-  if (!input.isPublic) return;
-  await rememberContent({ userId: input.userId, kind: "list", text: listText(input.title, input.description) });
-}
-
 type ListState = { title: string; description: string | null; isPublic: boolean };
 type ListPatch = { title?: string; description?: string | null; isPublic?: boolean };
 
-function mergeList(existing: ListState, patch: ListPatch): ListState {
-  return {
+/** Check a list edit: the list as it will be after the patch, against the list as it was. */
+export async function guardListUpdate(userId: string, existing: ListState, patch: ListPatch): Promise<GuardResult> {
+  if (patch.title === undefined && patch.description === undefined && patch.isPublic === undefined) return allowed;
+  const next = {
     title: patch.title ?? existing.title,
     description: patch.description !== undefined ? patch.description : existing.description,
     isPublic: patch.isPublic ?? existing.isPublic,
   };
-}
-
-const touchesText = (patch: ListPatch) =>
-  patch.title !== undefined || patch.description !== undefined || patch.isPublic !== undefined;
-
-/** Check a list edit: the list as it will be after the patch, against the list as it was. */
-export async function guardListUpdate(userId: string, existing: ListState, patch: ListPatch): Promise<ContentCheckResult> {
-  if (!touchesText(patch)) return { ok: true };
-  const next = mergeList(existing, patch);
   return guardList({
     userId,
     ...next,
-    previous: { title: existing.title, description: existing.description },
+    // A private list has no public text of its own to keep
+    previous: existing.isPublic ? { title: existing.title, description: existing.description } : undefined,
   });
-}
-
-export async function rememberListUpdate(userId: string, existing: ListState, patch: ListPatch): Promise<void> {
-  if (!touchesText(patch)) return;
-  await rememberList({ userId, ...mergeList(existing, patch) });
 }

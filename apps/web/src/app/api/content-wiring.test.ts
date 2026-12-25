@@ -5,11 +5,9 @@ import type { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({
   getSessionUser: vi.fn(),
   guardReview: vi.fn(),
-  rememberReview: vi.fn(),
   guardList: vi.fn(),
-  rememberList: vi.fn(),
   guardListUpdate: vi.fn(),
-  rememberListUpdate: vi.fn(),
+  release: vi.fn(),
   saveReview: vi.fn(),
   listCreate: vi.fn(),
   listFind: vi.fn(),
@@ -20,14 +18,19 @@ vi.mock("@/lib/session", () => ({ getSessionUser: mocks.getSessionUser }));
 vi.mock("@/lib/ratelimit", () => ({ withRateLimit: vi.fn(async () => null) }));
 vi.mock("@/server/queries/content-guard", () => ({
   guardReview: mocks.guardReview,
-  rememberReview: mocks.rememberReview,
   guardList: mocks.guardList,
-  rememberList: mocks.rememberList,
   guardListUpdate: mocks.guardListUpdate,
-  rememberListUpdate: mocks.rememberListUpdate,
+  withRelease: async (v: { release: () => Promise<void> }, save: () => Promise<unknown>) => {
+    try {
+      return await save();
+    } catch (e) {
+      await v.release();
+      throw e;
+    }
+  },
 }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { gameList: { create: mocks.listCreate, findUnique: mocks.listFind, update: mocks.listUpdate } },
+  prisma: { gameList: { create: mocks.listCreate, findUnique: mocks.listFind, updateMany: mocks.listUpdate } },
 }));
 vi.mock("@/server/reviews/save-review", () => ({ saveReview: mocks.saveReview }));
 vi.mock("@/server/queries/feed", () => ({ recordActivity: vi.fn(), invalidateAuthorFeeds: vi.fn() }));
@@ -44,13 +47,14 @@ const refusal = { ok: false as const, rule: "repeat" as const, message: "You alr
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSessionUser.mockResolvedValue({ id: "u1", username: "me" });
-  mocks.guardReview.mockResolvedValue({ ok: true });
-  mocks.guardList.mockResolvedValue({ ok: true });
-  mocks.guardListUpdate.mockResolvedValue({ ok: true });
+  const ok = { ok: true, release: mocks.release };
+  mocks.guardReview.mockResolvedValue(ok);
+  mocks.guardList.mockResolvedValue(ok);
+  mocks.guardListUpdate.mockResolvedValue(ok);
   mocks.saveReview.mockResolvedValue({ id: "r1", isNew: true });
   mocks.listCreate.mockResolvedValue({ id: "l1" });
   mocks.listFind.mockResolvedValue({ userId: "u1", title: "Old", description: null, isPublic: true });
-  mocks.listUpdate.mockResolvedValue({});
+  mocks.listUpdate.mockResolvedValue({ count: 1 });
 });
 
 describe("POST /api/reviews", () => {
@@ -62,12 +66,15 @@ describe("POST /api/reviews", () => {
     expect(res.status).toBe(422);
     expect((await res.json()).error).toBe(refusal.message);
     expect(mocks.saveReview).not.toHaveBeenCalled();
-    expect(mocks.rememberReview).not.toHaveBeenCalled();
   });
 
-  it("remembers the text after saving", async () => {
+  it("keeps the reservation when saved, frees it when saving fails", async () => {
     expect((await postReview(req(body))).status).toBe(201);
-    expect(mocks.rememberReview).toHaveBeenCalledWith({ userId: "u1", body: "A great game.", isPrivate: false });
+    expect(mocks.release).not.toHaveBeenCalled();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.saveReview.mockRejectedValue(new Error("db down"));
+    expect((await postReview(req(body))).status).toBe(500);
+    expect(mocks.release).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -79,12 +86,15 @@ describe("POST /api/lists", () => {
     const res = await postList(req(body));
     expect(res.status).toBe(422);
     expect(mocks.listCreate).not.toHaveBeenCalled();
-    expect(mocks.rememberList).not.toHaveBeenCalled();
   });
 
-  it("remembers the text after saving", async () => {
+  it("keeps the reservation when saved, frees it when saving fails", async () => {
     expect((await postList(req(body))).status).toBe(201);
-    expect(mocks.rememberList).toHaveBeenCalledWith({ userId: "u1", title: "Stealth", description: "My picks", isPublic: true });
+    expect(mocks.release).not.toHaveBeenCalled();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.listCreate.mockRejectedValue(new Error("db down"));
+    expect((await postList(req(body))).status).toBe(500);
+    expect(mocks.release).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -96,11 +106,25 @@ describe("PATCH /api/lists/[id]", () => {
     const res = await call({ description: "https://a.com" });
     expect(res.status).toBe(422);
     expect(mocks.listUpdate).not.toHaveBeenCalled();
-    expect(mocks.rememberListUpdate).not.toHaveBeenCalled();
   });
 
-  it("remembers the new text after a successful edit", async () => {
+  it("keeps the reservation after a successful edit", async () => {
     expect((await call({ title: "New title" })).status).toBe(200);
-    expect(mocks.rememberListUpdate).toHaveBeenCalled();
+    expect(mocks.release).not.toHaveBeenCalled();
+  });
+
+  it("writes only if the list is unchanged since it was checked; otherwise 409 and the reservation is freed", async () => {
+    mocks.listFind.mockResolvedValue({ userId: "u1", title: "Old", description: "d", isPublic: true });
+    mocks.listUpdate.mockResolvedValue({ count: 0 });
+    const res = await call({ title: "New title" });
+    expect(res.status).toBe(409);
+    expect(mocks.listUpdate.mock.calls[0][0].where).toEqual({
+      id: "l1",
+      userId: "u1",
+      title: "Old",
+      description: "d",
+      isPublic: true,
+    });
+    expect(mocks.release).toHaveBeenCalledTimes(1);
   });
 });

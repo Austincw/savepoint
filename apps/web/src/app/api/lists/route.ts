@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getPublicLists, getUserLists } from "@/server/queries/lists";
 import { recordActivity } from "@/server/queries/feed";
 import { invalidateUser } from "@/lib/cache";
-import { guardList, rememberList } from "@/server/queries/content-guard";
+import { guardList, withRelease } from "@/server/queries/content-guard";
 import { z } from "zod";
 import type { ListType } from "@/lib/db";
 import { parsePageSize } from "@/lib/pagination";
@@ -73,18 +73,18 @@ export async function POST(req: NextRequest) {
     const verdict = await guardList({ userId: user.id, title, description, isPublic });
     if (!verdict.ok) return NextResponse.json({ error: verdict.message }, { status: 422 });
 
-    const list = await prisma.gameList.create({
-      data: {
-        userId: user.id,
-        title,
-        description: description ?? null,
-        type: type as ListType,
-        isPublic,
-        isRanked,
-      },
-    });
-
-    await rememberList({ userId: user.id, title, description, isPublic });
+    const list = await withRelease(verdict, () =>
+      prisma.gameList.create({
+        data: {
+          userId: user.id,
+          title,
+          description: description ?? null,
+          type: type as ListType,
+          isPublic,
+          isRanked,
+        },
+      })
+    );
 
     if (isPublic) {
       await recordActivity({ userId: user.id, type: "CREATE_LIST", listId: list.id, metadata: { title } });

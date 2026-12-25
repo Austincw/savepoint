@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { parseCommentBody, parseSpoilerFlag, resolveParent, toApiComment } from "@/lib/comments";
 import { enqueueJob } from "@/server/jobs/queue";
 import { getHiddenUserIds, isBlockedEitherWay } from "@/server/queries/safety";
-import { guardContent, rememberContent } from "@/server/queries/content-guard";
+import { guardContent, withRelease } from "@/server/queries/content-guard";
 
 export const runtime = "nodejs";
 
@@ -116,7 +116,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const verdict = await guardContent({ userId: user.id, kind: "comment", text: text.body });
   if (!verdict.ok) return NextResponse.json({ error: verdict.message }, { status: 422 });
 
-  const comment = await prisma.comment.create({
+  const comment = await withRelease(verdict, () => prisma.comment.create({
     data: {
       userId: user.id,
       reviewId,
@@ -127,9 +127,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     include: {
       user: { select: { username: true, displayName: true, name: true, avatarUrl: true, image: true } },
     },
-  });
-
-  await rememberContent({ userId: user.id, kind: "comment", text: text.body });
+  }));
 
   // Who hears about it: a top-level comment tells the review author; a reply tells the
   // author of the comment replied to (not the review author: that is a conversation
