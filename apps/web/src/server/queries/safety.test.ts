@@ -16,6 +16,7 @@ vi.mock("@/lib/prisma", () => ({
 
 import {
   getBlockedAndMuted,
+  getBlockedEitherWayIds,
   getHiddenUserIds,
   getRelationshipState,
   isBlockedEitherWay,
@@ -138,3 +139,21 @@ describe("safety queries", () => {
   });
 });
 
+
+describe("getBlockedEitherWayIds", () => {
+  it("returns the other people, from either direction, in one query", async () => {
+    mocks.blockMany.mockResolvedValue([
+      { blockerId: "me", blockedId: "bob" },
+      { blockerId: "carol", blockedId: "me" },
+    ]);
+    const result = await getBlockedEitherWayIds("me", ["alice", "bob", "carol"]);
+    expect([...result].sort()).toEqual(["bob", "carol"]);
+    expect(mocks.blockMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not query for an empty list", async () => {
+    mocks.blockMany.mockClear();
+    expect((await getBlockedEitherWayIds("me", [])).size).toBe(0);
+    expect(mocks.blockMany).not.toHaveBeenCalled();
+  });
+});

@@ -17,6 +17,7 @@ ignored and the default is used, so a typo can never switch protection off or lo
 | `SPAM_WRITES_PER_MINUTE` | 30 | 1 to 1000 | Actions per person per minute (follow, like, log, review and list changes, comments), website and API share one allowance |
 | `SPAM_CREATES_PER_HOUR` | 10 | 1 to 1000 | Reviews and lists a person may create per hour, combined |
 | `SPAM_COMMENTS_PER_HOUR` | 20 | 1 to 1000 | Comments and replies a person may post per hour |
+| `SPAM_MENTIONS_PER_POST` | 5 | 1 to 20 | People who count as mentioned in one comment or review; further `@names` stay plain text |
 
 ## What is checked, and where
 - **Text checked:** comments and replies, public reviews, public list titles and descriptions. Private reviews and lists are skipped until they are made public.

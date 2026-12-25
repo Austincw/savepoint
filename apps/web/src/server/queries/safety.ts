@@ -45,6 +45,21 @@ export async function isBlockedEitherWay(a: string, b: string): Promise<boolean>
   return !!block;
 }
 
+// Which of these people are blocked with `me`, in either direction, in one query
+export async function getBlockedEitherWayIds(me: string, others: readonly string[]): Promise<Set<string>> {
+  if (others.length === 0) return new Set();
+  const rows = await prisma.userBlock.findMany({
+    where: {
+      OR: [
+        { blockerId: me, blockedId: { in: [...others] } },
+        { blockedId: me, blockerId: { in: [...others] } },
+      ],
+    },
+    select: { blockerId: true, blockedId: true },
+  });
+  return new Set(rows.map((r) => (r.blockerId === me ? r.blockedId : r.blockerId)));
+}
+
 // A notification is dropped when the two are blocked either way, or the RECIPIENT muted the actor.
 // (A mute is one-way: the actor muting the recipient changes nothing for the recipient.)
 export async function shouldSuppressNotification(recipientId: string, actorId: string): Promise<boolean> {

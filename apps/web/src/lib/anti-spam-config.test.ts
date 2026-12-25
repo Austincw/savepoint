@@ -18,6 +18,7 @@ describe("getAntiSpamConfig", () => {
       writesPerMinute: 30,
       createsPerHour: 10,
       commentsPerHour: 20,
+      mentionsPerPost: 5,
     });
   });
 
@@ -53,6 +54,13 @@ describe("getAntiSpamConfig", () => {
     expect(config.writesPerMinute).toBe(ANTI_SPAM_DEFAULTS.writesPerMinute);
     expect(config.createsPerHour).toBe(ANTI_SPAM_DEFAULTS.createsPerHour);
     expect(config.commentsPerHour).toBe(ANTI_SPAM_DEFAULTS.commentsPerHour);
+  });
+
+  it("lets the mention cap be adjusted within 1 to 20", () => {
+    expect(getAntiSpamConfig({ SPAM_MENTIONS_PER_POST: "8" }).mentionsPerPost).toBe(8);
+    for (const bad of ["0", "21", "-1", "x", ""]) {
+      expect(getAntiSpamConfig({ SPAM_MENTIONS_PER_POST: bad }).mentionsPerPost).toBe(5);
+    }
   });
 
   it("trims whitespace around a valid number", () => {

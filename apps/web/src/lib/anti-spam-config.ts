@@ -26,6 +26,8 @@ export interface AntiSpamConfig {
   createsPerHour: number;
   /** Comments and replies a person may post per hour. */
   commentsPerHour: number;
+  /** People who count as mentioned in one comment or review (the rest stay plain text). */
+  mentionsPerPost: number;
 }
 
 export const ANTI_SPAM_DEFAULTS: Readonly<AntiSpamConfig> = Object.freeze({
@@ -39,6 +41,7 @@ export const ANTI_SPAM_DEFAULTS: Readonly<AntiSpamConfig> = Object.freeze({
   writesPerMinute: 30,
   createsPerHour: 10,
   commentsPerHour: 20,
+  mentionsPerPost: 5,
 });
 
 // [environment variable, key, smallest allowed, largest allowed]
@@ -53,6 +56,7 @@ const NUMBERS: ReadonlyArray<readonly [string, Exclude<keyof AntiSpamConfig, "ch
   ["SPAM_WRITES_PER_MINUTE", "writesPerMinute", 1, 1000],
   ["SPAM_CREATES_PER_HOUR", "createsPerHour", 1, 1000],
   ["SPAM_COMMENTS_PER_HOUR", "commentsPerHour", 1, 1000],
+  ["SPAM_MENTIONS_PER_POST", "mentionsPerPost", 1, 20],
 ];
 
 function parseWhole(raw: string | undefined, min: number, max: number): number | null {

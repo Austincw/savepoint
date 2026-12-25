@@ -48,6 +48,8 @@ model User {
   reviewLikes         ReviewLike[]
   reviewComments      Comment[]
   commentVotes        CommentVote[]
+  commentMentions     CommentMention[] @relation("CommentMentioned")
+  reviewMentions      ReviewMention[]  @relation("ReviewMentioned")
   lists               GameList[]
   listLikes           GameListLike[]
   followers           Follow[]         @relation("Following")
@@ -415,6 +417,7 @@ model Review {
   game        Game       @relation(fields: [gameId], references: [id])
   likes       ReviewLike[]
   comments    Comment[]
+  mentions    ReviewMention[]
   activities  Activity[]
 
   // One review per user per game
@@ -459,6 +462,7 @@ model Comment {
   parent   Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies  Comment[]     @relation("CommentReplies")
   votes    CommentVote[]
+  mentions CommentMention[]
 
   @@index([reviewId])
   @@index([userId])
@@ -802,4 +806,34 @@ model UserAchievement {
   @@index([achievementId])
   @@index([platformAccountId])
   @@index([earnedAt])
+}
+
+// ---- Mentions ----
+// "@name" in a comment or review that matched a real person when it was saved. The person's
+// id is what counts (links follow a rename); `handle` is what was typed, lower case, so the
+// text can be matched back to the person when it is displayed.
+model CommentMention {
+  commentId       String
+  mentionedUserId String
+  handle          String
+  createdAt       DateTime @default(now())
+
+  comment       Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  mentionedUser User    @relation("CommentMentioned", fields: [mentionedUserId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, mentionedUserId])
+  @@index([mentionedUserId, createdAt])
+}
+
+model ReviewMention {
+  reviewId        String
+  mentionedUserId String
+  handle          String
+  createdAt       DateTime @default(now())
+
+  review        Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  mentionedUser User   @relation("ReviewMentioned", fields: [mentionedUserId], references: [id], onDelete: Cascade)
+
+  @@id([reviewId, mentionedUserId])
+  @@index([mentionedUserId, createdAt])
 }
