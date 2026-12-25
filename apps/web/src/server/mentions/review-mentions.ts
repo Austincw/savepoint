@@ -1,6 +1,25 @@
 import { prisma } from "@/lib/prisma";
+import { redis } from "@/lib/redis";
 import { enqueueJob } from "@/server/jobs/queue";
 import { resolveMentions } from "./resolve";
+
+// A person is told about a review at most once, even if the mention is removed and added back.
+// The record lives much longer than the mention row, which is deleted when the mention goes.
+const NOTIFIED_TTL_SECONDS = 90 * 24 * 3600;
+
+async function firstTimeNotifying(reviewId: string, userId: string): Promise<boolean> {
+  try {
+    const reserved = await redis.set(`mention:notified:review:${reviewId}:${userId}`, "1", {
+      nx: true,
+      ex: NOTIFIED_TTL_SECONDS,
+    });
+    return reserved !== null;
+  } catch (err) {
+    // Record store down: fall back to the per-mention rule (still once per newly added mention)
+    console.error("[reviews] could not check the mention notification record:", err);
+    return true;
+  }
+}
 
 // Keeps a review's mentions in step with its text after it is created or edited:
 // new people are saved and notified, people no longer mentioned are removed, people
@@ -37,7 +56,9 @@ export async function syncReviewMentions(input: {
       });
     }
 
-    const fresh = mentioned.filter((m) => !alreadyMentioned.has(m.userId));
+    const added = mentioned.filter((m) => !alreadyMentioned.has(m.userId));
+    const firstTime = await Promise.all(added.map((m) => firstTimeNotifying(reviewId, m.userId)));
+    const fresh = added.filter((_, i) => firstTime[i]);
     if (fresh.length === 0) return;
 
     const [author, game] = await Promise.all([

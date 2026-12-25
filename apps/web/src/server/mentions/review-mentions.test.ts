@@ -8,8 +8,10 @@ const mocks = vi.hoisted(() => ({
   userFind: vi.fn(),
   gameFind: vi.fn(),
   enqueue: vi.fn(),
+  reserve: vi.fn(),
 }));
 
+vi.mock("@/lib/redis", () => ({ redis: { set: mocks.reserve } }));
 vi.mock("./resolve", () => ({ resolveMentions: mocks.resolve }));
 vi.mock("@/server/jobs/queue", () => ({ enqueueJob: mocks.enqueue }));
 vi.mock("@/lib/prisma", () => ({
@@ -36,6 +38,7 @@ beforeEach(() => {
   mocks.userFind.mockResolvedValue({ username: "me", displayName: "Me M", name: null, avatarUrl: null, image: null });
   mocks.gameFind.mockResolvedValue({ title: "Hades" });
   mocks.enqueue.mockResolvedValue(undefined);
+  mocks.reserve.mockResolvedValue("OK"); // "OK" = never notified about this review before
 });
 
 describe("syncReviewMentions", () => {
@@ -113,6 +116,48 @@ describe("syncReviewMentions", () => {
     await syncReviewMentions(input);
     expect(mocks.userFind).not.toHaveBeenCalled();
     expect(mocks.gameFind).not.toHaveBeenCalled();
+  });
+
+  describe("one notification per person per review, even if the mention is removed and added back", () => {
+    it("reserves a long-lived record per review and person before notifying", async () => {
+      mocks.resolve.mockResolvedValue([alice]);
+      await syncReviewMentions(input);
+      const [key, value, options] = mocks.reserve.mock.calls[0];
+      expect(key).toBe("mention:notified:review:r1:u-alice");
+      expect(value).toBe("1");
+      expect(options).toMatchObject({ nx: true });
+      expect(options.ex).toBeGreaterThanOrEqual(30 * 24 * 3600);
+    });
+
+    it("does not notify again when the record says the person was already notified", async () => {
+      mocks.resolve.mockResolvedValue([alice, bob]);
+      mocks.reserve.mockImplementation(async (key: string) => (key.endsWith("u-alice") ? null : "OK"));
+      await syncReviewMentions({ ...input, text: "@alice @bob" });
+      expect(notified().map((p) => p.recipientId)).toEqual(["u-bob"]);
+    });
+
+    it("still saves the mention (the link works) even when no notification is sent", async () => {
+      mocks.resolve.mockResolvedValue([alice]);
+      mocks.reserve.mockResolvedValue(null);
+      await syncReviewMentions(input);
+      expect(mocks.upsert).toHaveBeenCalledTimes(1);
+      expect(mocks.enqueue).not.toHaveBeenCalled();
+    });
+
+    it("does not look up the game or author when everyone was already notified", async () => {
+      mocks.resolve.mockResolvedValue([alice]);
+      mocks.reserve.mockResolvedValue(null);
+      await syncReviewMentions(input);
+      expect(mocks.userFind).not.toHaveBeenCalled();
+    });
+
+    it("falls back to notifying (once per new mention) if the record store is down", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mocks.resolve.mockResolvedValue([alice]);
+      mocks.reserve.mockRejectedValue(new Error("redis down"));
+      await syncReviewMentions(input);
+      expect(notified().map((p) => p.recipientId)).toEqual(["u-alice"]);
+    });
   });
 
   it("never throws if a notification cannot be queued", async () => {

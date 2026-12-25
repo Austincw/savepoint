@@ -14,7 +14,7 @@ Each task ends with tsc, eslint and the tests green. Dev database only until the
 - [ ] **Checkpoint A**: all green; owner glance at the notification wording
 
 ## Phase 3: Reviews
-- [x] **M6 (M)** Review save (website action and `/api/reviews`): after `saveReview`, sync mentions: add new ones, remove ones no longer in the text, notify ONLY newly added people ("mentioned you in a review of {game}", links to the review); making a review private removes its mentions and notifies nobody; unchanged edits notify nobody; tests for create, edit adding, edit removing, edit unchanged, private, blocked
+- [x] **M6 (M)** Review save (website action and `/api/reviews`): after `saveReview`, sync mentions: add new ones, remove ones no longer in the text, notify ONLY newly added people ("mentioned you in a review of {game}", links to the review); making a review private removes its mentions and notifies nobody; unchanged edits notify nobody; a person is notified at most once per review even if the mention is removed and added back (a 90-day record in Redis); tests for create, edit adding, edit removing, edit unchanged, private, blocked
 - [x] **M7 (S)** Review data (review page, game page, profile and list queries) includes `mentions`; the review-card and review page pass them down; tests on the mapping
 
 ## Phase 4: Screens
