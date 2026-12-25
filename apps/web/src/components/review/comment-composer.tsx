@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { MentionTextarea } from "@/components/mention-textarea";
 import { Button } from "@/components/ui/button";
 import { commentsApi } from "@/lib/comments-client";
 import { COMMENT_MAX_LENGTH, type ApiComment } from "@/lib/comments";
@@ -52,9 +53,9 @@ export function CommentComposer({
 
   return (
     <div className="flex flex-col gap-2">
-      <textarea
+      <MentionTextarea
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onValueChange={setText}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();

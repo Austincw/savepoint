@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { PenLineIcon, EyeOffIcon, AlertTriangleIcon } from "lucide-react";
 import { createReview, deleteReview } from "@/server/actions/post-review";
+import { MentionTextarea } from "@/components/mention-textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
@@ -92,9 +93,10 @@ export function ReviewEditor({
           <PenLineIcon className="size-3.5 text-muted-foreground" />
           Review
         </Label>
-        <textarea
+        <MentionTextarea
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onValueChange={setBody}
+          aria-label="Review"
           rows={6}
           maxLength={MAX_CHARS}
           placeholder="Write your thoughts about this game…"

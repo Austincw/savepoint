@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MENTIONS_SELECT, extractHandles, splitMentions, toMentionList } from "./mentions";
+import { MENTIONS_SELECT, extractHandles, splitMentions, toMentionList, insertMention, mentionAtCursor } from "./mentions";
 
 describe("extractHandles", () => {
   it.each([
@@ -128,5 +128,46 @@ describe("toMentionList", () => {
   });
   it("asks the database for just the handle and the username", () => {
     expect(MENTIONS_SELECT).toEqual({ mentions: { select: { handle: true, mentionedUser: { select: { username: true } } } } });
+  });
+});
+
+describe("mentionAtCursor", () => {
+  const at = (marked: string) => mentionAtCursor(marked.replace("|", ""), marked.indexOf("|"));
+
+  it("finds the name being typed at the start, after a space, a line break or punctuation", () => {
+    expect(at("@al|")).toEqual({ start: 0, end: 3, query: "al" });
+    expect(at("hi @al|")).toEqual({ start: 3, end: 6, query: "al" });
+    expect(at("hi\n@al|")?.start).toBe(3);
+    expect(at("(@al|")?.start).toBe(1);
+  });
+  it("lower-cases what is typed", () => {
+    expect(at("@AL|")?.query).toBe("al");
+  });
+  it("needs a character after the @", () => {
+    expect(at("hi @|")).toBeNull();
+  });
+  it("ignores emails, links, double @ and finished names", () => {
+    for (const text of ["a@al|", "x.com/@al|", "@@al|", "@al |", "é@al|", "plain|"]) expect(at(text)).toBeNull();
+  });
+  it("stops at 20 characters, wherever the name is in the text", () => {
+    const name = "a".repeat(20);
+    expect(at(`some text before @${name}|`)?.query).toBe(name);
+    expect(at(`some text before @${name}a|`)).toBeNull();
+    expect(at(`x@${name}|`)).toBeNull();
+  });
+  it("covers the rest of the word when the cursor is in the middle", () => {
+    expect(at("@al|ice hi")).toEqual({ start: 0, end: 6, query: "al" });
+  });
+});
+
+describe("insertMention", () => {
+  it("replaces what was typed and adds a space", () => {
+    expect(insertMention("hi @al", { start: 3, end: 6 }, "alice")).toEqual({ text: "hi @alice ", cursor: 10 });
+  });
+  it("does not double a space that is already there", () => {
+    expect(insertMention("@al there", { start: 0, end: 3 }, "alice")).toEqual({ text: "@alice there", cursor: 7 });
+  });
+  it("gives text the server recognises", () => {
+    expect(extractHandles(insertMention("(@al)", { start: 1, end: 4 }, "alice").text)).toEqual(["alice"]);
   });
 });

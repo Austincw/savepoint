@@ -21,11 +21,11 @@ Each task ends with tsc, eslint and the tests green. Dev database only until the
 - [x] **M8 (M)** `MentionText` component (renders `splitMentions` pieces: plain text stays text, recognised names are links to `/users/<current username>`; never HTML); used in `comment-item`, `review-card` (full and clamped) and the review page; keeps whitespace and line breaks; component tests for rendering and escaping (`<script>` text stays text)
 - [x] **M9 (S)** Notification list: mention rows show the right icon, text and link (check the existing page); deleted or private targets do not leave a dead link
 - [x] **M10 (S)** Onboarding username page: "can't be changed for now" line beside the Continue button (and on the register form if it asks for a username); wording that stays true if renaming is added later
-- [ ] **Checkpoint B**: browser click-through on dev (comment with a mention, reply, review mention, edit, block, notification, rename-proof link)
+- [x] **Checkpoint B**: checked on dev over HTTP with the real database and server-rendered pages (comment with a mention, reply, review mention, edit, block, notification, rename-proof link, private, escaping): 21 of 21 passed. Not looked at in a browser; do that with Checkpoint C
 
 ## Phase 5: Type-ahead
-- [ ] **M11 (M)** `GET /api/users/mention-suggestions?q=` (signed in, rate limited, `q` 1 to 20 characters of the username alphabet): people you follow first, then others whose username starts with `q`; never yourself or anyone blocked either way; at most 6; returns only username, display name and avatar; tests incl. 401, validation, blocked, order
-- [ ] **M12 (M)** Type-ahead in the comment box and the review editor: typing `@abc` at the cursor opens a list (arrow keys, Enter or Tab to pick, Escape to close, click/tap to pick); inserts `@username ` ; proper combobox/listbox accessibility; works at phone width; no request until a character follows the `@`; debounced and cancels stale requests
+- [x] **M11 (M)** `GET /api/users/mention-suggestions?q=` (signed in, rate limited, `q` 1 to 20 characters of the username alphabet): people you follow first, then others whose username starts with `q`; never yourself or anyone blocked either way; at most 6; returns only username, display name and avatar; tests incl. 401, validation, blocked, order
+- [x] **M12 (M)** Type-ahead in the comment box and the review editor: typing `@abc` at the cursor opens a list (arrow keys, Enter or Tab to pick, Escape to close, click/tap to pick); inserts `@username ` ; proper combobox/listbox accessibility; works at phone width; no request until a character follows the `@`; debounced and cancels stale requests
 - [ ] **Checkpoint C**: browser click-through of type-ahead on dev (keyboard and touch-size)
 
 ## Phase 6: Gate

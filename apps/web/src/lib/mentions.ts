@@ -71,3 +71,36 @@ export function splitMentions(text: string, mentions: readonly RecognisedMention
   if (last < text.length || pieces.length === 0) pieces.push({ type: "text", text: text.slice(last) });
   return pieces;
 }
+
+/** The "@name" being typed: where its "@" is, where the name ends, and what is typed up to the cursor. */
+export interface MentionDraft {
+  start: number;
+  end: number;
+  /** Lower case, 1 to 20 characters. */
+  query: string;
+}
+
+/** The mention the cursor is in, or null. Follows the same rules as finding mentions in saved text. */
+export function mentionAtCursor(text: string, cursor: number): MentionDraft | null {
+  // 22 characters are enough: the one before the "@", the "@" and a 20-letter name (a surrogate pair adds one)
+  const before = text.slice(Math.max(0, cursor - 23), cursor);
+  const typed = /(?<![\p{L}\p{N}_@/])@([A-Za-z0-9_]{1,20})$/u.exec(before);
+  if (!typed) return null;
+  // Picking a name replaces the rest of the word too, when the cursor is in the middle of one
+  const rest = /^[A-Za-z0-9_]*/.exec(text.slice(cursor))?.[0].length ?? 0;
+  return { start: cursor - typed[0].length, end: cursor + rest, query: typed[1].toLowerCase() };
+}
+
+/** Puts the chosen username in place of the draft, followed by a space, and says where the cursor goes. */
+export function insertMention(
+  text: string,
+  draft: Pick<MentionDraft, "start" | "end">,
+  username: string
+): { text: string; cursor: number } {
+  const after = text.slice(draft.end);
+  const inserted = `@${username}`;
+  return {
+    text: text.slice(0, draft.start) + inserted + (after.startsWith(" ") ? "" : " ") + after,
+    cursor: draft.start + inserted.length + 1,
+  };
+}
