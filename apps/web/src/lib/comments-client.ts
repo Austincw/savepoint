@@ -20,10 +20,15 @@ export const commentsApi = {
   replies: (commentId: string, cursor?: string | null) =>
     request<CommentPage>(withCursor(`/api/comments/${commentId}/replies`, cursor)),
 
-  create: (reviewId: string, body: string, parentId?: string) =>
+  create: (reviewId: string, body: string, parentId?: string, hasSpoilers = false) =>
     request<{ data: ApiComment }>(
       `/api/reviews/${reviewId}/comments`,
-      json("POST", parentId ? { body, parentId } : { body })
+      json("POST", {
+        body,
+        ...(parentId ? { parentId } : {}),
+        // Only sent when ticked, so requests without a tag stay exactly as before
+        ...(hasSpoilers ? { hasSpoilers: true } : {}),
+      })
     ),
 
   remove: (commentId: string) =>

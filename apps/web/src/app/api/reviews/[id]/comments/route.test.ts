@@ -194,6 +194,36 @@ describe("POST /api/reviews/[id]/comments", () => {
     mocks.getCommentContext.mockResolvedValue(null);
   });
 
+  describe("spoiler tag", () => {
+    it("saves a comment tagged as a spoiler", async () => {
+      await post({ body: "the twist is wild", hasSpoilers: true });
+      expect(mocks.commentCreate.mock.calls[0][0].data).toMatchObject({ body: "the twist is wild", hasSpoilers: true });
+    });
+
+    it("defaults to not a spoiler", async () => {
+      await post({ body: "nice take" });
+      expect(mocks.commentCreate.mock.calls[0][0].data.hasSpoilers).toBe(false);
+    });
+
+    it("returns the tag in the response", async () => {
+      mocks.commentCreate.mockResolvedValue(created({ hasSpoilers: true }));
+      const res = await post({ body: "the twist is wild", hasSpoilers: true });
+      expect((await res.json()).data.hasSpoilers).toBe(true);
+    });
+
+    it.each([["true"], [1], [null]])("rejects %j with a 422 and saves nothing", async (value) => {
+      const res = await post({ body: "hi", hasSpoilers: value });
+      expect(res.status).toBe(422);
+      expect(mocks.commentCreate).not.toHaveBeenCalled();
+    });
+
+    it("works the same for replies", async () => {
+      mocks.getCommentContext.mockResolvedValue({ id: "p1", userId: "author", reviewId: "r1", parentId: null, deletedAt: null });
+      await post({ body: "agreed, wow", parentId: "p1", hasSpoilers: true });
+      expect(mocks.commentCreate.mock.calls[0][0].data).toMatchObject({ parentId: "p1", hasSpoilers: true });
+    });
+  });
+
   describe("anti-spam content check", () => {
     it("refuses text the check rejects: 422 with the reason, nothing saved, nobody notified", async () => {
       mocks.guardContent.mockResolvedValue({
@@ -293,6 +323,7 @@ describe("POST /api/reviews/[id]/comments", () => {
       userId: "viewer",
       reviewId: "r1",
       body: "nice take",
+      hasSpoilers: false,
       parentId: null,
     });
     const json = await res.json();

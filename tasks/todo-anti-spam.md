@@ -18,9 +18,9 @@ Order: tests first for each pure piece, then wiring. Each task ends with tsc, es
 - [x] **A8 (S)** Show the refusal reason in the comment, review and list forms (existing error displays; check wording)
 
 ## Phase 4: Spoiler tags on comments
-- [ ] **A9 (S)** Schema: `Comment.hasSpoilers Boolean @default(false)` + migration; apply to DEV only
-- [ ] **A10 (M)** Accept `hasSpoilers` on create/reply (validated boolean), return it in `ApiComment` and `@savepoint/types`; tests
-- [ ] **A11 (M)** UI: "Contains spoilers" checkbox on comment and reply boxes; spoiler comments show "Spoiler: click to reveal" (author sees it hidden too); keyboard accessible
+- [x] **A9 (S)** Schema: `Comment.hasSpoilers Boolean @default(false)` + migration; apply to DEV only
+- [x] **A10 (M)** Accept `hasSpoilers` on create/reply (validated boolean), return it in `ApiComment` (comments have no shared type in `@savepoint/types`); tests
+- [x] **A11 (M)** UI: "Contains spoilers" checkbox on comment and reply boxes; spoiler comments show "Spoiler: click to reveal" (author sees it hidden too); keyboard accessible
 - [ ] **Checkpoint B**: browser click-through on dev (rate limit message, link refusal, repeat refusal, spoiler reveal)
 
 ## Phase 5: Gate

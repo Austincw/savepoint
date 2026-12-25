@@ -442,6 +442,8 @@ model Comment {
   userId    String
   reviewId  String
   body      String      @db.Text
+  // The author marked this comment as containing spoilers: shown behind a click-to-reveal
+  hasSpoilers Boolean   @default(false)
   deletedAt DateTime?
 
   // One level of replies: a reply points at a top-level comment (never at another reply)

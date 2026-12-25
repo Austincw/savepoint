@@ -19,6 +19,17 @@ export function parseCommentBody(input: unknown): ParseResult {
   return { ok: true, body };
 }
 
+// ---- Spoiler tag ----
+
+export type SpoilerResult = { ok: true; value: boolean } | { ok: false; error: string };
+
+// Optional on create; left out means "not a spoiler". Only a real boolean is accepted.
+export function parseSpoilerFlag(input: unknown): SpoilerResult {
+  if (input === undefined) return { ok: true, value: false };
+  if (typeof input !== "boolean") return { ok: false, error: "hasSpoilers must be true or false." };
+  return { ok: true, value: input };
+}
+
 // ---- Replies (one level only) ----
 
 export interface ParentRow {
@@ -49,6 +60,7 @@ export function resolveParent(
 export interface CommentRow {
   id: string;
   body: string;
+  hasSpoilers?: boolean;
   deletedAt: Date | null;
   score: number;
   createdAt: Date;
@@ -134,6 +146,7 @@ export interface ApiComment {
   myVote: VoteValue;
   isMine: boolean; // true only for the signed-in viewer's own live comments
   replyCount: number;
+  hasSpoilers: boolean; // shown behind a click-to-reveal; always false for deleted comments
   author: { username: string | null; displayName: string | null; avatarUrl: string | null } | null;
   replies?: ApiComment[];
 }
@@ -154,6 +167,7 @@ export function toApiComment(row: CommentWithRelations, viewerId?: string | null
     myVote: vote === 1 || vote === -1 ? vote : 0,
     isMine: !shown.isDeleted && !!viewerId && row.userId === viewerId,
     replyCount: row._count?.replies ?? 0,
+    hasSpoilers: !shown.isDeleted && row.hasSpoilers === true,
     // A deleted comment shows no author, so "[deleted]" really is anonymous
     author: shown.isDeleted
       ? null

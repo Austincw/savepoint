@@ -30,6 +30,7 @@ export function CommentItem({
   onUserHidden,
 }: CommentItemProps) {
   const [showCollapsed, setShowCollapsed] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -99,7 +100,17 @@ export function CommentItem({
             Hidden because of its score. Show
           </button>
         ) : (
-          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground/90">{comment.body}</p>
+          comment.hasSpoilers && !revealed ? (
+            <button
+              type="button"
+              onClick={() => setRevealed(true)}
+              className="mt-1 rounded-md border border-border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            >
+              ⚠ Spoiler: click to reveal
+            </button>
+          ) : (
+            <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground/90">{comment.body}</p>
+          )
         )}
 
         {!hidden && (
