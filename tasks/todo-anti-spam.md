@@ -24,7 +24,7 @@ Order: tests first for each pure piece, then wiring. Each task ends with tsc, es
 - [x] **Checkpoint B**: browser click-through on dev (rate limit message, link refusal, repeat refusal, spoiler reveal)
 
 ## Phase 5: Gate
-- [ ] **A12 (M)** Real-database run (repeat detection, new-account rule), security gate (`docs/security-gate-anti-spam.md`), docs for the settings (`docs/anti-spam-settings.md`: every variable, default, effect)
+- [x] **A12 (M)** Real-database run (repeat detection, new-account rule), security gate (`docs/security-gate-anti-spam.md`), docs for the settings (`docs/anti-spam-settings.md`: every variable, default, effect)
 - [ ] **A13 (S)** PR `development` to `main`; owner runs the prod migration for A9 BEFORE merging; then sync development; user patch-notes line
 
 ## Follow-ups from automated review of A6-A8 (to do before the gate, A12)
